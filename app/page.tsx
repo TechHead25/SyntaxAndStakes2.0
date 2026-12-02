@@ -43,5 +43,9 @@ export default async function HomePage() {
     redirect('/login');
   }
 
+  if (!session.profile) {
+    redirect('/login?error=missing_profile');
+  }
+
   redirect(ROLE_HOME[session.profile.role]);
 }

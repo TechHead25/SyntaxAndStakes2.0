@@ -205,7 +205,7 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="r1-admin-theme mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">

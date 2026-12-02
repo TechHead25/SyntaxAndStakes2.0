@@ -91,6 +91,14 @@ export function StaffTab() {
       return;
     }
 
+    if (isDevMockEnabled()) {
+      const msg =
+        'Development mock mode is active: staff creation requires the live M1 backend API (POST /api/admin/staff). Live requests are disabled in mock mode.';
+      setFormError(msg);
+      toast.info(msg);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const response = await fetch('/api/admin/staff', {
@@ -106,7 +114,7 @@ export function StaffTab() {
 
       if (response.status === 404 || response.status === 405) {
         const msg =
-          'POST /api/admin/staff is not available yet (pending M1 admin API route).';
+          'Staff provisioning endpoint (/api/admin/staff) is not available yet.';
         setFormError(msg);
         toast.error(msg);
         return;
@@ -143,13 +151,13 @@ export function StaffTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Staff Registration Form */}
-      <section className="border border-neutral-300 bg-white p-5 lg:col-span-5">
-        <div className="border-b border-neutral-200 pb-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
+      <section className="rounded border border-[#51463A] bg-[#24211C] p-5 lg:col-span-5">
+        <div className="border-b border-[#51463A]/80 pb-3">
+          <h2 className="ss-font-display text-lg uppercase tracking-wider text-[#EBD3AF]">
             Create Staff Account
           </h2>
-          <p className="mt-1 text-xs text-neutral-600">
-            Submits to <code className="font-mono">POST /api/admin/staff</code>.
+          <p className="mt-1 text-xs text-[#9C8F7D]">
+            Provision role-scoped credentials for judges, validators, auctioneers, and stage operators.
           </p>
         </div>
 
@@ -157,7 +165,7 @@ export function StaffTab() {
           <div>
             <label
               htmlFor="staff-display-name"
-              className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Display Name
             </label>
@@ -169,14 +177,14 @@ export function StaffTab() {
               onChange={(e) => setDisplayName(e.target.value)}
               disabled={submitting}
               required
-              className="mt-1 block w-full rounded border border-neutral-300 px-3 py-2 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none disabled:bg-neutral-100"
+              className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
             />
           </div>
 
           <div>
             <label
               htmlFor="staff-create-email"
-              className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Email
             </label>
@@ -188,18 +196,18 @@ export function StaffTab() {
               onChange={(e) => setEmail(e.target.value)}
               disabled={submitting}
               required
-              className="mt-1 block w-full rounded border border-neutral-300 px-3 py-2 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none disabled:bg-neutral-100"
+              className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
             />
           </div>
 
           <div>
             <label
               htmlFor="staff-create-password"
-              className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Password
             </label>
-            <div className="mt-1 flex rounded border border-neutral-300 focus-within:border-neutral-950">
+            <div className="mt-1 flex rounded border border-[#51463A] bg-[#171511] focus-within:border-[#C6A269]">
               <input
                 id="staff-create-password"
                 type={showPassword ? 'text' : 'password'}
@@ -208,7 +216,7 @@ export function StaffTab() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={submitting}
                 required
-                className="block w-full rounded-l px-3 py-2 text-sm text-neutral-950 focus:outline-none disabled:bg-neutral-100"
+                className="block w-full rounded-l bg-transparent px-3 py-2 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:outline-none disabled:opacity-60"
               />
               <button
                 type="button"
@@ -216,7 +224,7 @@ export function StaffTab() {
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
                 disabled={submitting}
-                className="border-l border-neutral-300 bg-neutral-50 px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"
+                className="border-l border-[#51463A] bg-[#24211C] px-3 text-xs font-semibold text-[#C6A269] hover:text-[#EBD3AF]"
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
@@ -226,7 +234,7 @@ export function StaffTab() {
           <div>
             <label
               htmlFor="staff-role"
-              className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Role
             </label>
@@ -235,7 +243,7 @@ export function StaffTab() {
               value={role}
               onChange={(e) => setRole(e.target.value as StaffRole)}
               disabled={submitting}
-              className="mt-1 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none disabled:bg-neutral-100"
+              className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
             >
               {STAFF_ROLES.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -248,7 +256,7 @@ export function StaffTab() {
           {formError ? (
             <div
               role="alert"
-              className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+              className="rounded border border-[#C43D32] bg-[#C43D32]/15 px-3 py-2 text-xs font-medium text-[#EBD3AF]"
             >
               {formError}
             </div>
@@ -257,7 +265,7 @@ export function StaffTab() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded border border-neutral-950 bg-neutral-950 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded border border-[#C6A269] bg-[#C6A269] px-4 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#171511] transition-colors hover:bg-[#D6B57E] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? 'Creating Staff Account…' : 'Create Staff Account'}
           </button>
@@ -265,16 +273,16 @@ export function StaffTab() {
       </section>
 
       {/* Existing Staff Accounts */}
-      <section className="border border-neutral-300 bg-white p-5 lg:col-span-7">
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
+      <section className="rounded border border-[#51463A] bg-[#24211C] p-5 lg:col-span-7">
+        <div className="flex items-center justify-between border-b border-[#51463A]/80 pb-3">
+          <h2 className="ss-font-display text-lg uppercase tracking-wider text-[#EBD3AF]">
             Staff Accounts ({staffList.length})
           </h2>
           <button
             type="button"
             onClick={() => void loadStaff()}
             disabled={loadingStaff}
-            className="rounded border border-neutral-300 bg-white px-3 py-1 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
+            className="rounded border border-[#51463A] bg-[#171511] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#EBD3AF] hover:border-[#C6A269] disabled:opacity-50"
           >
             {loadingStaff ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -283,40 +291,51 @@ export function StaffTab() {
         {staffLoadError ? (
           <div
             role="alert"
-            className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+            className="mt-4 rounded border border-[#C43D32] bg-[#C43D32]/15 px-3 py-2 text-xs text-[#EBD3AF]"
           >
             {staffLoadError}
           </div>
         ) : null}
 
-        <div className="mt-4 overflow-x-auto border border-neutral-200">
+        <div className="mt-4 overflow-x-auto rounded border border-[#51463A] bg-[#171511]">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+            <thead className="border-b border-[#51463A] bg-[#302B24] text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">
               <tr>
-                <th className="px-3 py-2">Display Name</th>
-                <th className="px-3 py-2">Role</th>
-                <th className="px-3 py-2">Profile ID</th>
+                <th className="px-3 py-2.5">Display Name</th>
+                <th className="px-3 py-2.5">Role</th>
+                <th className="px-3 py-2.5">Account ID</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-200">
+            <tbody className="divide-y divide-[#51463A]/60">
               {staffList.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-3 py-6 text-center text-neutral-500">
+                  <td
+                    colSpan={3}
+                    className="px-3 py-8 text-center text-[#9C8F7D]"
+                  >
                     {loadingStaff ? 'Loading staff…' : 'No staff profiles found.'}
                   </td>
                 </tr>
               ) : (
                 staffList.map((member) => (
-                  <tr key={member.id} className="bg-white">
-                    <td className="px-3 py-2 font-medium text-neutral-900">
+                  <tr key={member.id} className="hover:bg-[#24211C]/70">
+                    <td className="px-3 py-2.5 font-semibold text-[#EBD3AF]">
                       {member.display_name || '—'}
                     </td>
-                    <td className="px-3 py-2">
-                      <span className="rounded border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-neutral-800">
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          member.role === 'admin'
+                            ? 'border-[#C43D32] bg-[#C43D32]/20 text-[#EBD3AF]'
+                            : member.role === 'display'
+                              ? 'border-[#C6A269] bg-[#C6A269]/20 text-[#C6A269]'
+                              : 'border-[#51463A] bg-[#24211C] text-[#EBD3AF]'
+                        }`}
+                      >
                         {member.role}
                       </span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-neutral-500">
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-[#9C8F7D]">
                       {member.id}
                     </td>
                   </tr>

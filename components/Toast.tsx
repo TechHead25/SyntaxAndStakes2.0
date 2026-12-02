@@ -26,9 +26,9 @@ export interface ToastProps {
 }
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  info: 'border-neutral-300 bg-white text-neutral-900',
-  success: 'border-emerald-700 bg-emerald-50 text-emerald-950',
-  error: 'border-red-700 bg-red-50 text-red-950',
+  info: 'border-[#51463A] bg-[#24211C] text-[#EBD3AF]',
+  success: 'border-[#43866A] bg-[#1E2B24] text-[#EBD3AF]',
+  error: 'border-[#C43D32] bg-[#2D1815] text-[#EBD3AF]',
 };
 
 const VARIANT_LABEL: Record<ToastVariant, string> = {
@@ -37,15 +37,23 @@ const VARIANT_LABEL: Record<ToastVariant, string> = {
   error: 'Error',
 };
 
+const VARIANT_ACCENT: Record<ToastVariant, string> = {
+  info: 'text-[#C6A269]',
+  success: 'text-[#6CC09D]',
+  error: 'text-[#F08076]',
+};
+
 export function Toast({ message, variant = 'info', onDismiss }: ToastProps) {
   return (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
-      className={`flex items-start justify-between gap-3 rounded border px-3.5 py-2.5 text-sm shadow-sm ${VARIANT_STYLES[variant]}`}
+      className={`flex items-start justify-between gap-3 border px-3.5 py-2.5 text-sm shadow-md ${VARIANT_STYLES[variant]}`}
     >
       <div className="min-w-0 flex-1">
-        <span className="mr-2 font-semibold uppercase tracking-wide text-xs">
+        <span
+          className={`mr-2 text-xs font-bold uppercase tracking-wider ${VARIANT_ACCENT[variant]}`}
+        >
           {VARIANT_LABEL[variant]}
         </span>
         <span className="break-words">{message}</span>
@@ -55,7 +63,7 @@ export function Toast({ message, variant = 'info', onDismiss }: ToastProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-neutral-900"
+          className="shrink-0 border border-[#51463A] px-1.5 py-0.5 text-xs font-medium text-[#9C8F7D] hover:bg-[#302B24] hover:text-[#EBD3AF]"
         >
           Close
         </button>

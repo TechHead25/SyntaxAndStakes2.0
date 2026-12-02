@@ -13,7 +13,7 @@ export default async function AdminRound1PrintPage() {
 
   return (
     <RoleGate allowed={['admin']}>
-      <div className="r1-print-root min-h-screen bg-neutral-100">
+      <div className="r1-print-root r1-admin-theme min-h-screen">
         <div className="r1-print-non-printable">
           <Header
             displayName={profile?.display_name ?? null}

@@ -18,6 +18,181 @@ body {
   font-family: var(--font-sans);
 }
 
+.r1-admin-theme {
+  --r1-bg: #171511;
+  --r1-surface: #24211c;
+  --r1-surface-elevated: #302b24;
+  --r1-foreground: #ebd3af;
+  --r1-muted: #9c8f7d;
+  --r1-border: #51463a;
+  --r1-gold: #c6a269;
+  min-height: 100vh;
+  background: var(--r1-bg);
+  color: var(--r1-foreground);
+}
+
+.r1-admin-theme .bg-white {
+  background-color: var(--r1-surface) !important;
+}
+
+.r1-admin-theme .bg-neutral-50,
+.r1-admin-theme .bg-neutral-100 {
+  background-color: var(--r1-surface-elevated) !important;
+}
+
+.r1-admin-theme .text-neutral-950,
+.r1-admin-theme .text-neutral-900,
+.r1-admin-theme .text-neutral-800,
+.r1-admin-theme .text-neutral-700 {
+  color: var(--r1-foreground) !important;
+}
+
+.r1-admin-theme .text-neutral-600,
+.r1-admin-theme .text-neutral-500,
+.r1-admin-theme .text-neutral-400 {
+  color: var(--r1-muted) !important;
+}
+
+.r1-admin-theme .border-neutral-300,
+.r1-admin-theme .border-neutral-200,
+.r1-admin-theme .border-neutral-100 {
+  border-color: var(--r1-border) !important;
+}
+
+.r1-admin-theme .divide-neutral-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #3a342a !important;
+}
+
+.r1-admin-theme .divide-neutral-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #3a342a !important;
+}
+
+.r1-admin-theme table tr,
+.r1-admin-theme table thead,
+.r1-admin-theme table tbody,
+.r1-admin-theme table th,
+.r1-admin-theme table td {
+  border-color: #3a342a !important;
+}
+
+.r1-admin-theme table tr + tr,
+.r1-admin-theme table tbody tr {
+  border-top-color: #3a342a !important;
+}
+
+.r1-admin-theme input,
+.r1-admin-theme textarea,
+.r1-admin-theme select {
+  border-color: var(--r1-border);
+  background-color: var(--r1-bg);
+  color: var(--r1-foreground);
+}
+
+.r1-admin-theme input::placeholder,
+.r1-admin-theme textarea::placeholder {
+  color: var(--r1-muted);
+}
+
+.r1-admin-theme .bg-neutral-900 {
+  background-color: var(--r1-gold) !important;
+  color: var(--r1-bg) !important;
+}
+
+.r1-admin-theme .bg-blue-50 {
+  background-color: #3a342a !important;
+}
+
+.r1-admin-theme .bg-red-50\/40 {
+  background-color: rgba(196, 61, 50, 0.12) !important;
+}
+
+.r1-admin-theme .bg-emerald-50\/15 {
+  background-color: rgba(67, 134, 106, 0.12) !important;
+}
+
+.r1-admin-theme .bg-emerald-50,
+.r1-admin-theme .bg-emerald-100 {
+  background-color: rgba(67, 134, 106, 0.18) !important;
+}
+
+.r1-admin-theme .bg-amber-50,
+.r1-admin-theme .bg-amber-100 {
+  background-color: rgba(198, 162, 105, 0.18) !important;
+}
+
+.r1-admin-theme .bg-red-50,
+.r1-admin-theme .bg-red-100 {
+  background-color: rgba(196, 61, 50, 0.16) !important;
+}
+
+.r1-admin-theme .border-emerald-200,
+.r1-admin-theme .border-emerald-300 {
+  border-color: #43866a !important;
+}
+
+.r1-admin-theme .border-amber-200,
+.r1-admin-theme .border-amber-300 {
+  border-color: #c6a269 !important;
+}
+
+.r1-admin-theme .border-red-200,
+.r1-admin-theme .border-red-300,
+.r1-admin-theme .border-red-400 {
+  border-color: #c43d32 !important;
+}
+
+.r1-admin-theme .text-emerald-700,
+.r1-admin-theme .text-emerald-800,
+.r1-admin-theme .text-emerald-900 {
+  color: #70b895 !important;
+}
+
+.r1-admin-theme .text-amber-700,
+.r1-admin-theme .text-amber-800,
+.r1-admin-theme .text-amber-900,
+.r1-admin-theme .text-amber-950 {
+  color: #e0b96f !important;
+}
+
+.r1-admin-theme .text-red-700,
+.r1-admin-theme .text-red-800,
+.r1-admin-theme .text-red-900,
+.r1-admin-theme .text-red-950 {
+  color: #f08072 !important;
+}
+
+.r1-admin-theme input,
+.r1-admin-theme select {
+  color-scheme: dark;
+}
+
+.r1-admin-theme .hover\:bg-neutral-800:hover,
+.r1-admin-theme .hover\:bg-neutral-900:hover {
+  background-color: #d7b979 !important;
+}
+
+.r1-admin-theme .hover\:bg-neutral-100:hover,
+.r1-admin-theme .hover\:bg-neutral-50:hover {
+  background-color: var(--r1-surface-elevated) !important;
+}
+
+.ss-font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.ss-checkerboard {
+  height: 10px;
+  background-color: #171511;
+  background-image:
+    linear-gradient(45deg, #ebd3af 25%, transparent 25%),
+    linear-gradient(-45deg, #ebd3af 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ebd3af 75%),
+    linear-gradient(-45deg, transparent 75%, #ebd3af 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
 .r1-print-page {
   margin: 0 auto;
   max-width: 80rem;
@@ -207,5 +382,10 @@ body {
   .r1-print-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 }

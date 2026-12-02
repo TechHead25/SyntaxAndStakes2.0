@@ -91,12 +91,12 @@ export interface DisplayLot {
 }
 
 export interface DisplayR1Row {
-  rank: number | null;
+  rank: number;
   code: string;
   name: string;
-  score: number | null;
+  score: number;
   submitted_at: string | null;
-  entered: boolean;
+  entered?: boolean;
   qualified: boolean;
 }
 

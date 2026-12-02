@@ -23,7 +23,29 @@ export function isDevMockEnabled(): boolean {
   );
 }
 
+export type MockDisplayScenario =
+  | 'live'
+  | 'waiting'
+  | 'timer'
+  | 'paused'
+  | 'r2_drop'
+  | 'r3_bidding'
+  | 'r3_awarded'
+  | 'r3_awarded_none'
+  | 'r3_solving'
+  | 'board_r1'
+  | 'board_r2'
+  | 'board_r3'
+  | 'board_few'
+  | 'board_0'
+  | 'board_1'
+  | 'board_5'
+  | 'board_50'
+  | 'network_error';
+
 const nowIso = () => new Date().toISOString();
+const plusSecondsIso = (seconds: number) =>
+  new Date(Date.now() + seconds * 1000).toISOString();
 const plusMinutesIso = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000).toISOString();
 const minusMinutesIso = (minutes: number) =>
@@ -127,7 +149,6 @@ export const MOCK_EVENT_STATE: EventStateRow = {
   updated_at: nowIso(),
 };
 
-// Mutable in-memory dev fixture state (used only when NEXT_PUBLIC_USE_MOCKS=true in development).
 const devEventState: EventStateRow = { ...MOCK_EVENT_STATE };
 const devTeams: TeamRow[] = MOCK_TEAMS.map((t) => ({ ...t }));
 const devR1Results = new Map<number, {
@@ -137,16 +158,606 @@ const devR1Results = new Map<number, {
   entered_by_name: string;
   updated_at: string;
 }>();
+let devDisplayScenario: MockDisplayScenario = 'live';
+
+const DEV_MOCK_STORAGE_KEY = 'ss_dev_mock_event_v1';
+const DEV_MOCK_CHANNEL = 'ss_dev_mock_channel';
+
+interface PersistedDevMockState {
+  eventState: EventStateRow;
+  teams: Array<{ id: number; checked_in: boolean; round_reached: 1 | 2 | 3 }>;
+}
+
+function hydrateSharedMockState(): void {
+  if (typeof window === 'undefined' || !isDevMockEnabled()) return;
+  try {
+    const raw = window.localStorage.getItem(DEV_MOCK_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Partial<PersistedDevMockState>;
+    if (parsed.eventState && typeof parsed.eventState === 'object') {
+      Object.assign(devEventState, parsed.eventState);
+    }
+    if (Array.isArray(parsed.teams)) {
+      for (const patch of parsed.teams) {
+        const target = devTeams.find((t) => t.id === patch.id);
+        if (target) {
+          target.checked_in = Boolean(patch.checked_in);
+          if (
+            patch.round_reached === 1 ||
+            patch.round_reached === 2 ||
+            patch.round_reached === 3
+          ) {
+            target.round_reached = patch.round_reached;
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore malformed dev mock storage entries.
+  }
+}
+
+function persistAndBroadcastMockState(): void {
+  if (typeof window === 'undefined' || !isDevMockEnabled()) return;
+  try {
+    // Non-sensitive event state only; never store tokens, passwords, or access codes.
+    const payload: PersistedDevMockState = {
+      eventState: { ...devEventState },
+      teams: devTeams.map((t) => ({
+        id: t.id,
+        checked_in: t.checked_in,
+        round_reached: t.round_reached,
+      })),
+    };
+    window.localStorage.setItem(DEV_MOCK_STORAGE_KEY, JSON.stringify(payload));
+    if ('BroadcastChannel' in window) {
+      const ch = new BroadcastChannel(DEV_MOCK_CHANNEL);
+      ch.postMessage({ type: 'mock-sync', updatedAt: devEventState.updated_at });
+      ch.close();
+    }
+  } catch {
+    // Ignore storage/channel errors in restricted environments.
+  }
+}
+
+export function subscribeMockSync(onSync: () => void): () => void {
+  if (typeof window === 'undefined' || !isDevMockEnabled()) {
+    return () => {};
+  }
+  const handleStorage = (evt: StorageEvent) => {
+    if (evt.key === DEV_MOCK_STORAGE_KEY) {
+      hydrateSharedMockState();
+      onSync();
+    }
+  };
+  window.addEventListener('storage', handleStorage);
+
+  let channel: BroadcastChannel | null = null;
+  if ('BroadcastChannel' in window) {
+    channel = new BroadcastChannel(DEV_MOCK_CHANNEL);
+    channel.addEventListener('message', () => {
+      hydrateSharedMockState();
+      onSync();
+    });
+  }
+
+  return () => {
+    window.removeEventListener('storage', handleStorage);
+    channel?.close();
+  };
+}
+
+export function resetDevMockState(): void {
+  if (!isDevMockEnabled()) return;
+  Object.assign(devEventState, { ...MOCK_EVENT_STATE, updated_at: nowIso() });
+  MOCK_TEAMS.forEach((src, i) => {
+    if (devTeams[i]) {
+      Object.assign(devTeams[i], { ...src });
+    }
+  });
+  persistAndBroadcastMockState();
+}
+
+export function setMockDisplayScenario(scenario: MockDisplayScenario): void {
+  if (process.env.NODE_ENV !== 'development') {
+    throw new Error('Mocks are only permitted in development mode');
+  }
+  devDisplayScenario = scenario;
+}
+
+export function getMockDisplayScenario(): MockDisplayScenario {
+  return devDisplayScenario;
+}
 
 export function getMockEventState(): EventStateRow {
+  hydrateSharedMockState();
   return { ...devEventState };
 }
 
 export function getMockTeams(): TeamRow[] {
+  hydrateSharedMockState();
   return devTeams.map((t) => ({ ...t }));
 }
 
-export function getMockDisplayState(): DisplayState {
+function buildMockR1Rows(count: number, qualifiedCap: number) {
+  const longNames = [
+    'Autonomous Distributed Systems Collective BMSITM',
+    'Asynchronous Consensus Architects & Pipeline Builders',
+  ];
+  return Array.from({ length: count }, (_, i) => {
+    const rank = i === 14 ? 14 : i + 1;
+    return {
+      rank,
+      code: `T${String(i + 1).padStart(2, '0')}`,
+      name:
+        i === 0 || i === 5
+          ? longNames[i % longNames.length]
+          : `Team ${String(i + 1).padStart(2, '0')} Engineering`,
+      score: Math.max(1, 10 - Math.floor(i / 5)),
+      submitted_at: minusMinutesIso(120 - i),
+      qualified: i < qualifiedCap,
+    };
+  });
+}
+
+function buildMockR1Rows30() {
+  return buildMockR1Rows(30, 30);
+}
+
+function buildMockR2Rows20() {
+  const themes = ['Civic Logistics', 'Campus Transit', 'Grid Resilience', 'MedTrack'];
+  return Array.from({ length: 20 }, (_, i) => ({
+    rank: i + 1,
+    code: `T${String(i + 1).padStart(2, '0')}`,
+    name: `Team ${String(i + 1).padStart(2, '0')} Studio`,
+    theme: themes[i % themes.length],
+    avg_total: Number((48 - i * 1.1).toFixed(2)),
+    avg_integration: Number((21 - i * 0.5).toFixed(2)),
+    judges: 2,
+    qualified: i < 15,
+  }));
+}
+
+function buildMockR3Rows15() {
+  return Array.from({ length: 15 }, (_, i) => ({
+    rank: i + 1,
+    code: `T${String(i + 1).padStart(2, '0')}`,
+    name: `Team ${String(i + 1).padStart(2, '0')} Bidders`,
+    points: Math.max(0, 340 - i * 20),
+    solves: Math.max(0, 3 - Math.floor(i / 4)),
+    credits_left: 1000 - (15 - i) * 40,
+  }));
+}
+
+export function getMockDisplayState(
+  scenarioOverride?: MockDisplayScenario,
+): DisplayState {
+  const scenario = scenarioOverride ?? devDisplayScenario;
+
+  if (scenario === 'network_error') {
+    throw new Error('Simulated RPC connection failure (dev mock)');
+  }
+
+  if (scenario === 'waiting') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 0,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: null,
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'timer') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: true,
+        r1_deadline: plusMinutesIso(25),
+        r2_open: false,
+        r2_deadline: null,
+        board: null,
+      },
+      timer: {
+        label: 'Round 1 — Grid Verification',
+        ends_at: plusMinutesIso(25),
+        paused_at: null,
+      },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'paused') {
+    const pausedAt = nowIso();
+    return {
+      server_now: pausedAt,
+      event: {
+        round: 2,
+        paused_at: pausedAt,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: true,
+        r2_deadline: plusMinutesIso(18),
+        board: null,
+      },
+      timer: {
+        label: 'Round 2 — Build Window',
+        ends_at: plusMinutesIso(18),
+        paused_at: pausedAt,
+      },
+      drops: { latest: null, total: 8, next_at: plusMinutesIso(7) },
+      lot: null,
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'r2_drop') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 2,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: true,
+        r2_deadline: plusMinutesIso(35),
+        board: null,
+      },
+      timer: {
+        label: 'Round 2 — Build Window',
+        ends_at: plusMinutesIso(35),
+        paused_at: null,
+      },
+      drops: {
+        latest: {
+          id: 4,
+          title: 'Drop #4 — Offline Reconciliation Queue',
+          body: 'Support queuing local mutations while offline and reconciling cleanly once connectivity returns without duplicate entries.',
+          release_at: minusMinutesIso(4),
+        },
+        total: 8,
+        next_at: plusMinutesIso(11),
+      },
+      lot: null,
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'r3_bidding') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 3,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: null,
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 8, next_at: null },
+      lot: {
+        id: 2,
+        seq: 2,
+        lot_type: 'priority',
+        status: 'bidding',
+        teaser: 'Distributed Rate Limiter with Sliding Log & Burst Control',
+        bid_round: 1,
+        bid_ends_at: plusSecondsIso(75),
+      },
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'r3_awarded') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 3,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: null,
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 8, next_at: null },
+      lot: {
+        id: 2,
+        seq: 2,
+        lot_type: 'priority',
+        status: 'awarded',
+        teaser: 'Distributed Rate Limiter with Sliding Log & Burst Control',
+        bid_round: 1,
+        bid_ends_at: minusMinutesIso(1),
+        winner: { code: 'T03', name: 'Stack Overflow' },
+        winning_bid: 240,
+      },
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'r3_awarded_none') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 3,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: null,
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 8, next_at: null },
+      lot: {
+        id: 3,
+        seq: 3,
+        lot_type: 'hint',
+        status: 'awarded',
+        teaser: 'Byzantine Fault-Tolerant Quorum Checkpoint',
+        bid_round: 1,
+        bid_ends_at: minusMinutesIso(1),
+        winner: null,
+        winning_bid: null,
+      },
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'r3_solving') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 3,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: null,
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 8, next_at: null },
+      lot: {
+        id: 2,
+        seq: 2,
+        lot_type: 'priority',
+        status: 'solving',
+        teaser: 'Distributed Rate Limiter with Sliding Log & Burst Control',
+        bid_round: 1,
+        bid_ends_at: minusMinutesIso(2),
+        winner: { code: 'T03', name: 'Stack Overflow' },
+        winning_bid: 240,
+        title: 'Token Bucket Drift Recovery',
+        prompt:
+          'Given N nodes receiving bursty client traffic with bounded clock skew Δ = 120ms, compute the minimum safe refill reservation window and write the closed-form state transition invariant.',
+        solve_ends_at: plusSecondsIso(290),
+        priority_ends_at: plusSecondsIso(85),
+      },
+      leaderboard: null,
+    };
+  }
+
+  if (scenario === 'board_r1') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r1',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r1',
+        qualify_n: 30,
+        rows: buildMockR1Rows30(),
+      },
+    };
+  }
+
+  if (scenario === 'board_0') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: true,
+        r1_deadline: plusMinutesIso(20),
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r1',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r1',
+        qualify_n: 30,
+        rows: [],
+      },
+    };
+  }
+
+  if (scenario === 'board_1') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r1',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r1',
+        qualify_n: 30,
+        rows: buildMockR1Rows(1, 1),
+      },
+    };
+  }
+
+  if (scenario === 'board_5') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r1',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r1',
+        qualify_n: 3,
+        rows: buildMockR1Rows(5, 3),
+      },
+    };
+  }
+
+  if (scenario === 'board_50') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r1',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r1',
+        qualify_n: 30,
+        rows: buildMockR1Rows(50, 30),
+      },
+    };
+  }
+
+  if (scenario === 'board_r2') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 2,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r2',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 8, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r2',
+        qualify_n: 15,
+        rows: buildMockR2Rows20(),
+      },
+    };
+  }
+
+  if (scenario === 'board_r3') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 3,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r3',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 8, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r3',
+        qualify_n: null,
+        rows: buildMockR3Rows15(),
+      },
+    };
+  }
+
+  if (scenario === 'board_few') {
+    return {
+      server_now: nowIso(),
+      event: {
+        round: 1,
+        paused_at: null,
+        r1_open: false,
+        r1_deadline: null,
+        r2_open: false,
+        r2_deadline: null,
+        board: 'r1',
+      },
+      timer: { label: null, ends_at: null, paused_at: null },
+      drops: { latest: null, total: 0, next_at: null },
+      lot: null,
+      leaderboard: {
+        board: 'r1',
+        qualify_n: 1,
+        rows: [
+          {
+            rank: 1,
+            code: 'T03',
+            name: 'Stack Overflow',
+            score: 7,
+            submitted_at: minusMinutesIso(42),
+            qualified: true,
+          },
+          {
+            rank: 2,
+            code: 'T07',
+            name: 'Null Pointers',
+            score: 6,
+            submitted_at: minusMinutesIso(35),
+            qualified: false,
+          },
+        ],
+      },
+    };
+  }
+
+  // 'live' (default mutable dev state driven by Admin tab)
+  hydrateSharedMockState();
   const board = devEventState.board;
   let leaderboard: DisplayState['leaderboard'] = null;
 
@@ -154,15 +765,14 @@ export function getMockDisplayState(): DisplayState {
     leaderboard = {
       board: 'r1',
       qualify_n: devEventState.r1_qualify_n,
-      rows: getMockR1Results().map((r) => {
+      rows: MOCK_R1_LEADERBOARD.map((r) => {
         const team = devTeams.find((t) => t.id === r.team_id);
         return {
-          rank: r.rank,
+          rank: r.rank ?? 0,
           code: r.code,
           name: r.name,
-          score: r.score,
+          score: r.score ?? 0,
           submitted_at: r.submitted_at,
-          entered: r.score !== null,
           qualified: (team?.round_reached ?? 1) >= 2,
         };
       }),
@@ -234,13 +844,13 @@ export function getMockDisplayState(): DisplayState {
 export function getMockTeamState(): TeamState {
   const result = devR1Results.get(7);
   const leaderboard = getMockR1Results()
-    .filter((r) => r.score !== null)
-    .map((r, index) => ({
+    .filter((row) => row.score !== null)
+    .map((row, index) => ({
       rank: index + 1,
-      code: r.code,
-      name: r.name,
-      score: r.score as number,
-      submitted_at: r.submitted_at as string,
+      code: row.code,
+      name: row.name,
+      score: row.score as number,
+      submitted_at: row.submitted_at as string,
     }));
   return {
     server_now: nowIso(),
@@ -437,6 +1047,8 @@ export function mockRpc<T = unknown>(
     throw new Error('Mocks are only permitted in development mode');
   }
 
+  hydrateSharedMockState();
+
   switch (rpcName) {
     case 'server_now':
       return nowIso() as T;
@@ -492,6 +1104,7 @@ export function mockRpc<T = unknown>(
         devEventState.timer_label = null;
         devEventState.timer_ends_at = null;
         devEventState.updated_at = nowIso();
+        persistAndBroadcastMockState();
         return null as T;
       }
       const baseMs = devEventState.paused_at
@@ -501,6 +1114,7 @@ export function mockRpc<T = unknown>(
       devEventState.timer_label = label;
       devEventState.timer_ends_at = endsAt;
       devEventState.updated_at = nowIso();
+      persistAndBroadcastMockState();
       return endsAt as T;
     }
     case 'event_pause': {
@@ -510,6 +1124,7 @@ export function mockRpc<T = unknown>(
       const pausedAt = nowIso();
       devEventState.paused_at = pausedAt;
       devEventState.updated_at = pausedAt;
+      persistAndBroadcastMockState();
       return pausedAt as T;
     }
     case 'event_resume': {
@@ -535,6 +1150,7 @@ export function mockRpc<T = unknown>(
       );
       devEventState.paused_at = null;
       devEventState.updated_at = nowIso();
+      persistAndBroadcastMockState();
       return Math.floor(deltaMs / 1000) as T;
     }
     case 'round_open': {
@@ -556,6 +1172,7 @@ export function mockRpc<T = unknown>(
         devEventState.r2_deadline = deadline;
       }
       devEventState.updated_at = nowIso();
+      persistAndBroadcastMockState();
       return null as T;
     }
     case 'round_close': {
@@ -563,11 +1180,13 @@ export function mockRpc<T = unknown>(
       if (round === 1) devEventState.r1_open = false;
       if (round === 2) devEventState.r2_open = false;
       devEventState.updated_at = nowIso();
+      persistAndBroadcastMockState();
       return null as T;
     }
     case 'set_board': {
       devEventState.board = (args?.p_board as BoardKind | null) ?? null;
       devEventState.updated_at = nowIso();
+      persistAndBroadcastMockState();
       return null as T;
     }
     case 'set_frozen': {
@@ -577,6 +1196,7 @@ export function mockRpc<T = unknown>(
       if (round === 2) devEventState.r2_frozen = frozen;
       if (round === 3) devEventState.r3_frozen = frozen;
       devEventState.updated_at = nowIso();
+      persistAndBroadcastMockState();
       return null as T;
     }
     case 'set_checked_in': {
@@ -585,6 +1205,7 @@ export function mockRpc<T = unknown>(
       const team = devTeams.find((t) => t.id === teamId);
       if (!team) throw new Error('Team not found');
       team.checked_in = value;
+      persistAndBroadcastMockState();
       return value as T;
     }
     case 'set_qualified': {
@@ -599,6 +1220,7 @@ export function mockRpc<T = unknown>(
           team.round_reached = (round - 1) as 1 | 2;
         }
       }
+      persistAndBroadcastMockState();
       return devTeams.filter((t) => t.round_reached >= round).length as T;
     }
     default:

@@ -13,7 +13,7 @@ export default async function AdminRound1Page() {
 
   return (
     <RoleGate allowed={['admin']}>
-      <div className="min-h-screen bg-neutral-100">
+      <div className="r1-admin-theme min-h-screen">
         <Header
           displayName={profile?.display_name ?? null}
           role={profile?.role ?? null}

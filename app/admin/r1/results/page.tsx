@@ -12,7 +12,7 @@ export default async function AdminR1ResultsPage() {
     : (await getCurrentUserProfile())?.profile ?? null;
   return (
     <RoleGate allowed={['admin']}>
-      <div className="min-h-screen bg-neutral-100">
+      <div className="r1-admin-theme min-h-screen">
         <Header displayName={profile?.display_name ?? null} role={profile?.role ?? null}
           timer={isDevMockEnabled() ? { label: MOCK_EVENT_STATE.timer_label, endsAt: MOCK_EVENT_STATE.timer_ends_at, pausedAt: MOCK_EVENT_STATE.paused_at } : null} />
         <R1ResultsEntry />

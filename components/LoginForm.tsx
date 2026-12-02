@@ -129,19 +129,17 @@ export function LoginForm({
 
     if (tab === 'team') {
       if (!teamCode.trim()) {
-        const msg = 'Enter your team code.';
-        setErrorMessage(msg);
+        setErrorMessage('Enter your team code.');
         return;
       }
       if (!isValidTeamCode(teamCode)) {
-        const msg =
-          'Team code must be 1–20 letters, numbers, or hyphens (for example, T07).';
-        setErrorMessage(msg);
+        setErrorMessage(
+          'Team code must be 1–20 letters, numbers, or hyphens (for example, T07).',
+        );
         return;
       }
       if (!accessCode) {
-        const msg = 'Enter your access code.';
-        setErrorMessage(msg);
+        setErrorMessage('Enter your access code.');
         return;
       }
       email = teamCodeToEmail(teamCode);
@@ -149,13 +147,11 @@ export function LoginForm({
     } else {
       const trimmedEmail = staffEmail.trim();
       if (!trimmedEmail) {
-        const msg = 'Enter your staff email.';
-        setErrorMessage(msg);
+        setErrorMessage('Enter your staff email.');
         return;
       }
       if (!staffPassword) {
-        const msg = 'Enter your password.';
-        setErrorMessage(msg);
+        setErrorMessage('Enter your password.');
         return;
       }
       email = trimmedEmail;
@@ -226,22 +222,22 @@ export function LoginForm({
   };
 
   return (
-    <div className="w-full max-w-md border border-neutral-300 bg-white">
-      <div className="border-b border-neutral-200 px-6 py-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
-          Competition Management Platform
+    <div className="w-full border border-[#51463A] border-t-4 border-t-[#C43D32] bg-[#24211C] text-[#EBD3AF]">
+      <div className="border-b border-[#51463A] px-6 py-5">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-[#C6A269]">
+          Portal Access
         </p>
-        <h1 className="mt-1 text-xl font-bold tracking-tight text-neutral-950">
-          SYNTAX &amp; STAKES 2.0
-        </h1>
+        <h2 className="ss-font-display mt-1 text-2xl font-bold tracking-wide text-[#EBD3AF]">
+          Sign in to your station
+        </h2>
       </div>
 
       {!supabaseConfigured ? (
         <div
           role="status"
-          className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-xs text-amber-950"
+          className="border-b border-[#C6A269]/50 bg-[#302B24] px-6 py-3 text-xs text-[#EBD3AF]"
         >
-          <span className="font-semibold">Configuration required:</span>{' '}
+          <span className="font-bold text-[#C6A269]">Configuration required:</span>{' '}
           <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
           <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> are
           not set.
@@ -254,12 +250,12 @@ export function LoginForm({
       {missingProfile ? (
         <div
           role="alert"
-          className="border-b border-red-300 bg-red-50 px-6 py-3.5 text-sm text-red-950"
+          className="border-b border-[#C43D32] bg-[#2D1815] px-6 py-3.5 text-sm text-[#EBD3AF]"
         >
-          <p className="font-semibold">Profile missing</p>
-          <p className="mt-1 text-xs leading-relaxed text-red-900">
+          <p className="font-bold text-[#F08076]">Profile missing</p>
+          <p className="mt-1 text-xs leading-relaxed text-[#EBD3AF]/90">
             {sessionEmail
-              ? `Signed in as ${sessionEmail}, but no row exists in profiles.`
+              ? `Signed in as ${sessionEmail}, but no competition profile is assigned.`
               : 'Your session is active, but no competition profile is assigned.'}{' '}
             Contact an event admin or sign out to switch accounts.
           </p>
@@ -267,7 +263,7 @@ export function LoginForm({
             type="button"
             onClick={handleSignOut}
             disabled={signingOut}
-            className="mt-2.5 rounded border border-red-800 bg-white px-3 py-1 text-xs font-semibold text-red-900 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-2.5 border border-[#C43D32] bg-[#171511] px-3 py-1 text-xs font-semibold text-[#EBD3AF] hover:bg-[#302B24] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
@@ -277,7 +273,7 @@ export function LoginForm({
       <div
         role="tablist"
         aria-label="Sign-in mode"
-        className="grid grid-cols-2 border-b border-neutral-200 bg-neutral-50"
+        className="grid grid-cols-2 border-b border-[#51463A] bg-[#171511]"
       >
         <button
           id="tab-team"
@@ -289,10 +285,10 @@ export function LoginForm({
           disabled={submitting}
           onClick={() => switchTab('team')}
           onKeyDown={handleTabKeyDown}
-          className={`border-b-2 px-4 py-3 text-xs font-semibold uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-inset ${
+          className={`border-b-2 px-4 py-3 text-xs font-bold uppercase tracking-widest focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269] focus-visible:ring-inset ${
             tab === 'team'
-              ? 'border-neutral-950 bg-white text-neutral-950'
-              : 'border-transparent text-neutral-600 hover:text-neutral-950'
+              ? 'border-[#C43D32] bg-[#24211C] text-[#EBD3AF]'
+              : 'border-transparent text-[#9C8F7D] hover:text-[#EBD3AF]'
           }`}
         >
           Team Login
@@ -307,10 +303,10 @@ export function LoginForm({
           disabled={submitting}
           onClick={() => switchTab('staff')}
           onKeyDown={handleTabKeyDown}
-          className={`border-b-2 border-l border-l-neutral-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-inset ${
+          className={`border-b-2 border-l border-l-[#51463A] px-4 py-3 text-xs font-bold uppercase tracking-widest focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269] focus-visible:ring-inset ${
             tab === 'staff'
-              ? 'border-b-neutral-950 bg-white text-neutral-950'
-              : 'border-b-transparent text-neutral-600 hover:text-neutral-950'
+              ? 'border-b-[#C43D32] bg-[#24211C] text-[#EBD3AF]'
+              : 'border-b-transparent text-[#9C8F7D] hover:text-[#EBD3AF]'
           }`}
         >
           Staff Login
@@ -328,7 +324,7 @@ export function LoginForm({
             <div>
               <label
                 htmlFor="team-code"
-                className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                className="block text-xs font-bold uppercase tracking-wider text-[#C6A269]"
               >
                 Team code
               </label>
@@ -344,18 +340,18 @@ export function LoginForm({
                 onChange={(e) => setTeamCode(e.target.value)}
                 disabled={submitting}
                 required
-                className="mt-1.5 block w-full rounded border border-neutral-300 bg-white px-3 py-2 font-mono text-sm text-neutral-950 placeholder:font-sans placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none disabled:bg-neutral-100"
+                className="mt-1.5 block w-full border border-[#51463A] bg-[#171511] px-3 py-2.5 font-mono text-sm text-[#EBD3AF] placeholder:font-sans placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
               />
             </div>
 
             <div>
               <label
                 htmlFor="access-code"
-                className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                className="block text-xs font-bold uppercase tracking-wider text-[#C6A269]"
               >
                 Access code
               </label>
-              <div className="mt-1.5 flex rounded border border-neutral-300 focus-within:border-neutral-950">
+              <div className="mt-1.5 flex border border-[#51463A] bg-[#171511] focus-within:border-[#C6A269]">
                 <input
                   id="access-code"
                   name="accessCode"
@@ -365,7 +361,7 @@ export function LoginForm({
                   onChange={(e) => setAccessCode(e.target.value)}
                   disabled={submitting}
                   required
-                  className="block w-full rounded-l bg-white px-3 py-2 font-mono text-sm text-neutral-950 focus:outline-none disabled:bg-neutral-100"
+                  className="block w-full bg-transparent px-3 py-2.5 font-mono text-sm text-[#EBD3AF] focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="button"
@@ -375,7 +371,7 @@ export function LoginForm({
                   }
                   aria-pressed={showTeamSecret}
                   disabled={submitting}
-                  className="border-l border-neutral-300 bg-neutral-50 px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                  className="border-l border-[#51463A] bg-[#302B24] px-3 text-xs font-semibold text-[#EBD3AF] hover:bg-[#3B352C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269]"
                 >
                   {showTeamSecret ? 'Hide' : 'Show'}
                 </button>
@@ -392,7 +388,7 @@ export function LoginForm({
             <div>
               <label
                 htmlFor="staff-email"
-                className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                className="block text-xs font-bold uppercase tracking-wider text-[#C6A269]"
               >
                 Email
               </label>
@@ -406,18 +402,18 @@ export function LoginForm({
                 onChange={(e) => setStaffEmail(e.target.value)}
                 disabled={submitting}
                 required
-                className="mt-1.5 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none disabled:bg-neutral-100"
+                className="mt-1.5 block w-full border border-[#51463A] bg-[#171511] px-3 py-2.5 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
               />
             </div>
 
             <div>
               <label
                 htmlFor="staff-password"
-                className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+                className="block text-xs font-bold uppercase tracking-wider text-[#C6A269]"
               >
                 Password
               </label>
-              <div className="mt-1.5 flex rounded border border-neutral-300 focus-within:border-neutral-950">
+              <div className="mt-1.5 flex border border-[#51463A] bg-[#171511] focus-within:border-[#C6A269]">
                 <input
                   id="staff-password"
                   name="password"
@@ -427,7 +423,7 @@ export function LoginForm({
                   onChange={(e) => setStaffPassword(e.target.value)}
                   disabled={submitting}
                   required
-                  className="block w-full rounded-l bg-white px-3 py-2 text-sm text-neutral-950 focus:outline-none disabled:bg-neutral-100"
+                  className="block w-full bg-transparent px-3 py-2.5 text-sm text-[#EBD3AF] focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="button"
@@ -437,7 +433,7 @@ export function LoginForm({
                   }
                   aria-pressed={showStaffPassword}
                   disabled={submitting}
-                  className="border-l border-neutral-300 bg-neutral-50 px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                  className="border-l border-[#51463A] bg-[#302B24] px-3 text-xs font-semibold text-[#EBD3AF] hover:bg-[#3B352C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269]"
                 >
                   {showStaffPassword ? 'Hide' : 'Show'}
                 </button>
@@ -449,7 +445,7 @@ export function LoginForm({
         {errorMessage ? (
           <div
             role="alert"
-            className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+            className="mt-4 border border-[#C43D32] bg-[#2D1815] px-3 py-2 text-xs font-medium text-[#EBD3AF]"
           >
             {errorMessage}
           </div>
@@ -458,7 +454,7 @@ export function LoginForm({
         <button
           type="submit"
           disabled={submitting}
-          className="mt-5 w-full rounded border border-neutral-950 bg-neutral-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-5 w-full border border-[#C6A269]/70 bg-[#C43D32] px-4 py-2.5 text-sm font-bold uppercase tracking-widest text-[#EBD3AF] hover:bg-[#a93228] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269] focus-visible:ring-offset-2 focus-visible:ring-offset-[#24211C] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting
             ? 'Signing in…'

@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/Toast';
-import { getMockTeams, isDevMockEnabled } from '@/lib/mock';
+import {
+  getMockTeams,
+  isDevMockEnabled,
+  subscribeMockSync,
+} from '@/lib/mock';
 import { callRpc } from '@/lib/rpc';
 import { createClient } from '@/lib/supabase/client';
 import type { TeamRow } from '@/lib/types';
@@ -20,9 +24,13 @@ interface GeneratedCredential {
   name?: string;
 }
 
-function parseBulkLines(raw: string): ParsedTeamLine[] {
+function parseBulkLines(raw: string, existingTeams: TeamRow[]): ParsedTeamLine[] {
   const lines = raw.split(/\r?\n/);
   const result: ParsedTeamLine[] = [];
+  const seenInBatch = new Set<string>();
+  const existingNames = new Set(
+    existingTeams.map((t) => t.name.trim().toLowerCase()),
+  );
 
   lines.forEach((line, idx) => {
     const trimmed = line.trim();
@@ -31,12 +39,21 @@ function parseBulkLines(raw: string): ParsedTeamLine[] {
     const pipeIndex = trimmed.indexOf('|');
     const name = (pipeIndex >= 0 ? trimmed.slice(0, pipeIndex) : trimmed).trim();
     const members = (pipeIndex >= 0 ? trimmed.slice(pipeIndex + 1) : '').trim();
+    const normalized = name.toLowerCase();
 
     let error: string | null = null;
     if (!name) {
       error = 'Missing team name before "|"';
     } else if (name.length > 100) {
       error = 'Team name exceeds 100 characters';
+    } else if (seenInBatch.has(normalized)) {
+      error = 'Duplicate team name in batch';
+    } else if (existingNames.has(normalized)) {
+      error = 'Team name already exists';
+    }
+
+    if (name) {
+      seenInBatch.add(normalized);
     }
 
     result.push({
@@ -113,7 +130,17 @@ export function TeamsTab() {
     return () => window.clearTimeout(id);
   }, [loadTeams]);
 
-  const parsedLines = useMemo(() => parseBulkLines(bulkText), [bulkText]);
+  useEffect(() => {
+    if (!isDevMockEnabled()) return;
+    return subscribeMockSync(() => {
+      void loadTeams();
+    });
+  }, [loadTeams]);
+
+  const parsedLines = useMemo(
+    () => parseBulkLines(bulkText, teams),
+    [bulkText, teams],
+  );
   const validTeams = useMemo(
     () => parsedLines.filter((l) => !l.error),
     [parsedLines],
@@ -136,6 +163,14 @@ export function TeamsTab() {
       return;
     }
 
+    if (isDevMockEnabled()) {
+      const msg =
+        'Development mock mode is active: team provisioning requires the live M1 backend API (POST /api/admin/teams). Live requests are disabled in mock mode.';
+      setBulkError(msg);
+      toast.info(msg);
+      return;
+    }
+
     setSubmittingBulk(true);
     try {
       const payload = validTeams.map(({ name, members }) => ({ name, members }));
@@ -147,7 +182,7 @@ export function TeamsTab() {
 
       if (response.status === 404 || response.status === 405) {
         const msg =
-          'POST /api/admin/teams is not available yet (pending M1 admin API route).';
+          'Team provisioning endpoint (/api/admin/teams) is not available yet.';
         setBulkError(msg);
         toast.error(msg);
         return;
@@ -200,7 +235,9 @@ export function TeamsTab() {
           obj.errors.forEach((e, i) => {
             if (typeof e === 'string') failures.push(e);
             else if (e && typeof e === 'object' && 'error' in e) {
-              failures.push(`Row ${i + 1}: ${String((e as { error: unknown }).error)}`);
+              failures.push(
+                `Row ${i + 1}: ${String((e as { error: unknown }).error)}`,
+              );
             }
           });
         }
@@ -287,14 +324,13 @@ export function TeamsTab() {
   return (
     <div className="space-y-6">
       {/* Bulk Team Registration */}
-      <section className="border border-neutral-300 bg-white p-5">
-        <div className="border-b border-neutral-200 pb-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
+      <section className="rounded border border-[#51463A] bg-[#24211C] p-5">
+        <div className="border-b border-[#51463A]/80 pb-3">
+          <h2 className="ss-font-display text-lg uppercase tracking-wider text-[#EBD3AF]">
             Bulk Team Registration
           </h2>
-          <p className="mt-1 text-xs text-neutral-600">
-            Creates team records and login credentials via{' '}
-            <code className="font-mono">POST /api/admin/teams</code>.
+          <p className="mt-1 text-xs text-[#9C8F7D]">
+            Register participating squads in batches and generate one-time login passcodes.
           </p>
         </div>
 
@@ -302,7 +338,7 @@ export function TeamsTab() {
           <div className="lg:col-span-7">
             <label
               htmlFor="bulk-teams-input"
-              className="block text-xs font-semibold uppercase tracking-wider text-neutral-700"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Teams Input
             </label>
@@ -313,35 +349,35 @@ export function TeamsTab() {
               onChange={(e) => setBulkText(e.target.value)}
               disabled={submittingBulk}
               placeholder={'Null Pointers | Rohan, Meera\nStack Overflow | Aarav, Diya'}
-              className="mt-1.5 block w-full rounded border border-neutral-300 bg-white p-3 font-mono text-xs text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none disabled:bg-neutral-100"
+              className="mt-1.5 block w-full rounded border border-[#51463A] bg-[#171511] p-3 font-mono text-xs text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
             />
           </div>
 
-          <div className="border border-neutral-200 bg-neutral-50 p-4 text-xs text-neutral-700 lg:col-span-5">
-            <p className="font-bold uppercase tracking-wider text-neutral-900">
+          <div className="rounded border border-[#51463A] bg-[#171511] p-4 text-xs text-[#9C8F7D] lg:col-span-5">
+            <p className="font-bold uppercase tracking-[0.16em] text-[#C6A269]">
               Accepted Input Format
             </p>
-            <p className="mt-1.5 leading-relaxed">
-              Enter one team per line using a pipe (<code className="font-mono">|</code>)
+            <p className="mt-2 leading-relaxed">
+              Enter one team per line using a pipe (<code className="font-mono text-[#EBD3AF]">|</code>)
               separator:
             </p>
-            <pre className="mt-2 overflow-x-auto rounded border border-neutral-200 bg-white p-2.5 font-mono text-[11px] text-neutral-900">
+            <pre className="mt-2 overflow-x-auto rounded border border-[#51463A] bg-[#24211C] p-2.5 font-mono text-[11px] text-[#EBD3AF]">
 {`Team Name | Member 1, Member 2
 Solo Team Name`}
             </pre>
-            <ul className="mt-2.5 list-disc space-y-1 pl-4 text-[11px] text-neutral-600">
+            <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] text-[#9C8F7D]">
               <li>Team name is required (1–100 characters).</li>
-              <li>Members list after <code className="font-mono">|</code> is optional.</li>
-              <li>Blank lines are ignored.</li>
+              <li>Members list after <code className="font-mono text-[#EBD3AF]">|</code> is optional.</li>
+              <li>Blank lines are ignored automatically.</li>
               <li>Access codes are shown once and never stored in browser storage.</li>
             </ul>
           </div>
         </div>
 
         {parsedLines.length > 0 ? (
-          <div className="mt-4 overflow-x-auto border border-neutral-200">
+          <div className="mt-4 overflow-x-auto rounded border border-[#51463A] bg-[#171511]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+              <thead className="border-b border-[#51463A] bg-[#302B24] text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">
                 <tr>
                   <th className="px-3 py-2">Line</th>
                   <th className="px-3 py-2">Team Name</th>
@@ -349,28 +385,28 @@ Solo Team Name`}
                   <th className="px-3 py-2">Validation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200">
+              <tbody className="divide-y divide-[#51463A]/60">
                 {parsedLines.map((line) => (
                   <tr
                     key={line.lineNumber}
-                    className={line.error ? 'bg-red-50' : 'bg-white'}
+                    className={line.error ? 'bg-[#C43D32]/15' : ''}
                   >
-                    <td className="px-3 py-1.5 font-mono text-neutral-500">
+                    <td className="px-3 py-2 font-mono text-[#9C8F7D]">
                       {line.lineNumber}
                     </td>
-                    <td className="px-3 py-1.5 font-medium text-neutral-950">
+                    <td className="px-3 py-2 font-medium text-[#EBD3AF]">
                       {line.name || '—'}
                     </td>
-                    <td className="px-3 py-1.5 text-neutral-700">
+                    <td className="px-3 py-2 text-[#9C8F7D]">
                       {line.members || '—'}
                     </td>
-                    <td className="px-3 py-1.5">
+                    <td className="px-3 py-2">
                       {line.error ? (
-                        <span className="font-semibold text-red-800">
+                        <span className="font-semibold text-[#C43D32]">
                           {line.error}
                         </span>
                       ) : (
-                        <span className="font-medium text-emerald-800">Ready</span>
+                        <span className="font-semibold text-[#43866A]">Ready</span>
                       )}
                     </td>
                   </tr>
@@ -383,7 +419,7 @@ Solo Team Name`}
         {bulkError ? (
           <div
             role="alert"
-            className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+            className="mt-4 rounded border border-[#C43D32] bg-[#C43D32]/15 px-3.5 py-2.5 text-xs font-medium text-[#EBD3AF]"
           >
             {bulkError}
           </div>
@@ -392,9 +428,9 @@ Solo Team Name`}
         {partialErrors.length > 0 ? (
           <div
             role="alert"
-            className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+            className="mt-3 rounded border border-[#C6A269] bg-[#C6A269]/15 px-3.5 py-2.5 text-xs text-[#EBD3AF]"
           >
-            <p className="font-semibold">Partial failures reported:</p>
+            <p className="font-bold text-[#C6A269]">Partial failures reported:</p>
             <ul className="mt-1 list-disc pl-4">
               {partialErrors.map((err, i) => (
                 <li key={i}>{err}</li>
@@ -408,7 +444,7 @@ Solo Team Name`}
             type="button"
             onClick={handleBulkSubmit}
             disabled={submittingBulk || validTeams.length === 0 || hasLineErrors}
-            className="rounded border border-neutral-950 bg-neutral-950 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded border border-[#C6A269] bg-[#C6A269] px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-[#171511] transition-colors hover:bg-[#D6B57E] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submittingBulk
               ? 'Creating Teams…'
@@ -418,13 +454,13 @@ Solo Team Name`}
 
         {/* One-time generated credentials display */}
         {generatedCredentials.length > 0 ? (
-          <div className="mt-5 border border-emerald-700 bg-emerald-50 p-4">
+          <div className="mt-5 rounded border border-[#43866A] bg-[#43866A]/15 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-950">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#EBD3AF]">
                   Generated Access Codes (Shown Once)
                 </p>
-                <p className="text-xs text-emerald-900">
+                <p className="text-xs text-[#9C8F7D]">
                   Download the CSV for badge printing before leaving or clearing.
                 </p>
               </div>
@@ -432,37 +468,39 @@ Solo Team Name`}
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
-                  className="rounded border border-emerald-900 bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                  className="rounded border border-[#C6A269] bg-[#C6A269] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-[#171511] hover:bg-[#D6B57E]"
                 >
                   Download CSV
                 </button>
                 <button
                   type="button"
                   onClick={() => setGeneratedCredentials([])}
-                  className="rounded border border-emerald-800 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100"
+                  className="rounded border border-[#51463A] bg-[#171511] px-3.5 py-1.5 text-xs font-semibold text-[#EBD3AF] hover:border-[#9C8F7D]"
                 >
                   Clear View
                 </button>
               </div>
             </div>
 
-            <div className="mt-3 overflow-x-auto border border-emerald-300 bg-white">
+            <div className="mt-3 overflow-x-auto rounded border border-[#43866A]/60 bg-[#171511]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-emerald-200 bg-emerald-50 text-[11px] uppercase tracking-wider text-emerald-950">
+                <thead className="border-b border-[#51463A] bg-[#302B24] text-[11px] uppercase tracking-wider text-[#C6A269]">
                   <tr>
                     <th className="px-3 py-2">Team Code</th>
                     <th className="px-3 py-2">Team Name</th>
                     <th className="px-3 py-2">Access Code</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-emerald-100">
+                <tbody className="divide-y divide-[#51463A]/60">
                   {generatedCredentials.map((cred) => (
                     <tr key={cred.code}>
-                      <td className="px-3 py-1.5 font-mono font-bold">
+                      <td className="px-3 py-2 font-mono font-bold text-[#C6A269]">
                         {cred.code}
                       </td>
-                      <td className="px-3 py-1.5">{cred.name ?? '—'}</td>
-                      <td className="px-3 py-1.5 font-mono font-semibold">
+                      <td className="px-3 py-2 text-[#EBD3AF]">
+                        {cred.name ?? '—'}
+                      </td>
+                      <td className="px-3 py-2 font-mono font-bold text-[#EBD3AF]">
                         {cred.access_code}
                       </td>
                     </tr>
@@ -475,11 +513,11 @@ Solo Team Name`}
       </section>
 
       {/* Team Management Table */}
-      <section className="border border-neutral-300 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
+      <section className="rounded border border-[#51463A] bg-[#24211C] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#51463A]/80 pb-3">
           <div>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
-              Team Management ({filteredTeams.length} / {teams.length})
+            <h2 className="ss-font-display text-lg uppercase tracking-wider text-[#EBD3AF]">
+              Registered Teams ({filteredTeams.length} / {teams.length})
             </h2>
           </div>
 
@@ -487,7 +525,7 @@ Solo Team Name`}
             type="button"
             onClick={() => void loadTeams()}
             disabled={loadingTeams}
-            className="rounded border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
+            className="rounded border border-[#51463A] bg-[#171511] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#EBD3AF] hover:border-[#C6A269] disabled:opacity-50"
           >
             {loadingTeams ? 'Refreshing…' : 'Refresh Teams'}
           </button>
@@ -497,7 +535,7 @@ Solo Team Name`}
           <div className="min-w-56 flex-1">
             <label
               htmlFor="team-search"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Search
             </label>
@@ -507,14 +545,14 @@ Solo Team Name`}
               placeholder="Filter by code, team name, or members…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="mt-1 block w-full rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
+              className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="checkin-filter"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Check-in
             </label>
@@ -524,7 +562,7 @@ Solo Team Name`}
               onChange={(e) =>
                 setCheckInFilter(e.target.value as 'all' | 'yes' | 'no')
               }
-              className="mt-1 rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
+              className="mt-1 rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
             >
               <option value="all">All</option>
               <option value="yes">Checked in</option>
@@ -535,7 +573,7 @@ Solo Team Name`}
           <div>
             <label
               htmlFor="round-filter"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
+              className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#9C8F7D]"
             >
               Round Reached
             </label>
@@ -545,7 +583,7 @@ Solo Team Name`}
               onChange={(e) =>
                 setRoundFilter(e.target.value as 'all' | '1' | '2' | '3')
               }
-              className="mt-1 rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
+              className="mt-1 rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
             >
               <option value="all">All Rounds</option>
               <option value="1">Round 1</option>
@@ -558,64 +596,67 @@ Solo Team Name`}
         {teamsError ? (
           <div
             role="alert"
-            className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+            className="mt-4 rounded border border-[#C43D32] bg-[#C43D32]/15 px-3.5 py-2.5 text-xs text-[#EBD3AF]"
           >
             {teamsError}
           </div>
         ) : null}
 
-        <div className="mt-4 overflow-x-auto border border-neutral-200">
+        <div className="mt-4 overflow-x-auto rounded border border-[#51463A] bg-[#171511]">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+            <thead className="border-b border-[#51463A] bg-[#302B24] text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">
               <tr>
-                <th className="px-3 py-2">Code</th>
-                <th className="px-3 py-2">Team Name</th>
-                <th className="px-3 py-2">Members</th>
-                <th className="px-3 py-2">Checked In</th>
-                <th className="px-3 py-2">Round Reached</th>
-                <th className="px-3 py-2">Actions</th>
+                <th className="px-3 py-2.5">Code</th>
+                <th className="px-3 py-2.5">Team Name</th>
+                <th className="px-3 py-2.5">Members</th>
+                <th className="px-3 py-2.5">Checked In</th>
+                <th className="px-3 py-2.5">Round Reached</th>
+                <th className="px-3 py-2.5">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-200">
+            <tbody className="divide-y divide-[#51463A]/60">
               {filteredTeams.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-neutral-500">
+                  <td
+                    colSpan={6}
+                    className="px-3 py-8 text-center text-[#9C8F7D]"
+                  >
                     {loadingTeams ? 'Loading teams…' : 'No matching teams found.'}
                   </td>
                 </tr>
               ) : (
                 filteredTeams.map((team) => (
-                  <tr key={team.id} className="bg-white">
-                    <td className="px-3 py-2 font-mono font-bold text-neutral-950">
+                  <tr key={team.id} className="hover:bg-[#24211C]/70">
+                    <td className="px-3 py-2.5 font-mono text-sm font-bold text-[#C6A269]">
                       {team.code}
                     </td>
-                    <td className="px-3 py-2 font-medium text-neutral-900">
+                    <td className="px-3 py-2.5 font-semibold text-[#EBD3AF]">
                       {team.name}
                     </td>
-                    <td className="px-3 py-2 text-neutral-600">
+                    <td className="px-3 py-2.5 text-[#9C8F7D]">
                       {team.members || '—'}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5">
                       <span
-                        className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                           team.checked_in
-                            ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
-                            : 'border-neutral-300 bg-neutral-100 text-neutral-600'
+                            ? 'border-[#43866A] bg-[#43866A]/20 text-[#EBD3AF]'
+                            : 'border-[#51463A] bg-[#24211C] text-[#9C8F7D]'
                         }`}
                       >
                         {team.checked_in ? 'Yes' : 'No'}
                       </span>
                     </td>
-                    <td className="px-3 py-2 font-mono font-semibold">
+                    <td className="px-3 py-2.5 font-mono font-bold text-[#EBD3AF]">
                       R{team.round_reached}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => void handleCheckInToggle(team)}
                           disabled={busyTeamId !== null}
-                          className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="rounded border border-[#51463A] bg-[#24211C] px-2.5 py-1 text-xs font-semibold text-[#EBD3AF] transition-colors hover:border-[#C6A269] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {busyTeamId === team.id
                             ? 'Updating…'
@@ -626,8 +667,8 @@ Solo Team Name`}
                         <button
                           type="button"
                           disabled
-                          title="Reset access code requires a confirmed M1 backend endpoint (unavailable)."
-                          className="cursor-not-allowed rounded border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-400"
+                          title="Reset access code requires a confirmed backend endpoint."
+                          className="cursor-not-allowed rounded border border-[#51463A]/50 bg-[#171511] px-2.5 py-1 text-xs font-medium text-[#9C8F7D]/50"
                         >
                           Reset Code
                         </button>
@@ -640,9 +681,8 @@ Solo Team Name`}
           </table>
         </div>
 
-        <p className="mt-2.5 text-[11px] text-neutral-500">
-          Note: Access code reset is disabled because no reset endpoint is
-          defined in M1&apos;s backend contract.
+        <p className="mt-3 text-[11px] text-[#9C8F7D]">
+          Note: Direct passcode reset is disabled in this console until a dedicated reset endpoint is enabled.
         </p>
       </section>
     </div>

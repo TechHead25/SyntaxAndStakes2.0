@@ -98,7 +98,7 @@ export function R1ResultsEntry() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="r1-admin-theme mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Round 1</p>
@@ -106,6 +106,16 @@ export function R1ResultsEntry() {
           <p className="mt-1 text-sm text-neutral-600">Enter the final score checked from the paper sheet.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={loading}
+            className="inline-flex h-9 w-9 items-center justify-center rounded border border-neutral-300 bg-white p-0 text-sm font-medium leading-none text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Refresh results"
+            title="Refresh results"
+          >
+            {loading ? '…' : '↻'}
+          </button>
           <Link
             href="/admin/r1"
             className="rounded border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
@@ -133,11 +143,24 @@ export function R1ResultsEntry() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
-                  <tr><th className="px-4 py-3">Team</th><th className="px-4 py-3">Score</th><th className="px-4 py-3">Submission</th><th className="px-4 py-3">Status</th></tr>
+                  <tr>
+                    <th className="px-4 py-3">Team</th>
+                    <th className="px-4 py-3">Score</th>
+                    <th className="px-4 py-3">Submission</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {filtered.map((row) => (
-                    <tr key={row.team_id} className={row.team_id === selectedId ? 'bg-blue-50' : ''}>
+                    <tr
+                      key={row.team_id}
+                      className={
+                        row.team_id === selectedId
+                          ? 'bg-[#24211C]'
+                          : ''
+                      }
+                    >
                       <td className="px-4 py-3">
                         <button type="button" className="text-left" onClick={() => select(row)}>
                           <span className="font-semibold text-neutral-950">{row.code}</span>
@@ -146,7 +169,21 @@ export function R1ResultsEntry() {
                       </td>
                       <td className="px-4 py-3">{row.score === null ? '—' : `${row.score}/7`}</td>
                       <td className="px-4 py-3 text-xs text-neutral-600">{row.submitted_at ? new Date(row.submitted_at).toLocaleString() : '—'}</td>
-                      <td className="px-4 py-3"><span className={row.score === null ? 'text-amber-700' : 'text-emerald-700'}>{row.score === null ? 'Not entered' : 'Entered'}</span></td>
+                      <td className="px-4 py-3">
+                        <span className={row.score === null ? 'text-amber-700' : 'text-emerald-700'}>
+                          {row.score === null ? 'Not entered' : 'Entered'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => select(row)}
+                          className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-100"
+                          aria-label={`${row.score === null ? 'Add' : 'Edit'} result for ${row.code}`}
+                        >
+                          {row.score === null ? 'Add result' : 'Edit'}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

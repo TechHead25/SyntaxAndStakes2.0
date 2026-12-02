@@ -358,7 +358,9 @@ as $$
          s.score as score,
          s.submitted_at as submitted_at,
          case when s.score is null then null
-              else (rank() over (order by s.score desc, s.submitted_at asc))::int
+              else (rank() over (
+                order by s.score desc nulls last, s.submitted_at asc nulls last
+              ))::int
          end as rank
     from s
   order by (s.score is null), 6 nulls last, 2

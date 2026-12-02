@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { isDevMockEnabled, mockRpc } from '@/lib/mock';
 
@@ -10,9 +10,12 @@ export interface TimerProps {
   pausedAt?: string | null;
   serverNow?: string | null;
   syncServerClock?: boolean;
-  size?: 'compact' | 'default' | 'large';
+  size?: 'compact' | 'default' | 'large' | 'projector';
+  theme?: 'light' | 'dark';
   className?: string;
 }
+
+const emptySubscribe = () => () => {};
 
 function formatDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -36,15 +39,20 @@ export function Timer({
   serverNow = null,
   syncServerClock = true,
   size = 'default',
+  theme = 'dark',
   className = '',
 }: TimerProps) {
-  const [offsetMs, setOffsetMs] = useState<number>(() =>
-    serverNow ? Date.parse(serverNow) - Date.now() : 0,
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
   );
-  const [clientNowMs, setClientNowMs] = useState<number>(() => Date.now());
+
+  const [offsetMs, setOffsetMs] = useState<number>(0);
+  const [clientNowMs, setClientNowMs] = useState<number>(0);
 
   useEffect(() => {
-    if (!serverNow) return;
+    if (!isHydrated || !serverNow) return;
     const parsed = Date.parse(serverNow);
     if (Number.isNaN(parsed)) return;
 
@@ -52,10 +60,10 @@ export function Timer({
       setOffsetMs(parsed - Date.now());
     }, 0);
     return () => window.clearTimeout(id);
-  }, [serverNow]);
+  }, [isHydrated, serverNow]);
 
   useEffect(() => {
-    if (!syncServerClock) return;
+    if (!isHydrated || !syncServerClock) return;
 
     let cancelled = false;
 
@@ -92,84 +100,145 @@ export function Timer({
     const syncId = window.setInterval(() => {
       void syncClock();
     }, 30_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncClock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
       window.clearTimeout(initialId);
       window.clearInterval(syncId);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [syncServerClock]);
+  }, [isHydrated, syncServerClock]);
 
   useEffect(() => {
-    if (!endsAt || pausedAt) return;
+    if (!isHydrated || !endsAt || pausedAt) return;
     const immediateId = window.setTimeout(() => {
       setClientNowMs(Date.now());
     }, 0);
     const tickId = window.setInterval(() => {
       setClientNowMs(Date.now());
     }, 250);
+    const handleWake = () => {
+      if (document.visibilityState === 'visible') {
+        setClientNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', handleWake);
     return () => {
       window.clearTimeout(immediateId);
       window.clearInterval(tickId);
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', handleWake);
     };
-  }, [endsAt, pausedAt]);
+  }, [isHydrated, endsAt, pausedAt]);
 
   const endsAtMs = endsAt ? Date.parse(endsAt) : NaN;
   const pausedAtMs = pausedAt ? Date.parse(pausedAt) : NaN;
+  const serverNowMs = serverNow ? Date.parse(serverNow) : NaN;
   const isPaused = Boolean(pausedAt) && !Number.isNaN(pausedAtMs);
 
   let remainingMs: number | null = null;
   if (endsAt && !Number.isNaN(endsAtMs)) {
-    const referenceNowMs = isPaused ? pausedAtMs : clientNowMs + offsetMs;
-    remainingMs = Math.max(0, endsAtMs - referenceNowMs);
+    if (isPaused) {
+      // Deterministic paused remaining time: identical on SSR and client.
+      remainingMs = Math.max(0, endsAtMs - pausedAtMs);
+    } else if (!isHydrated || clientNowMs === 0) {
+      // Deterministic SSR / initial hydration snapshot from serverNow if provided.
+      if (!Number.isNaN(serverNowMs)) {
+        remainingMs = Math.max(0, endsAtMs - serverNowMs);
+      }
+    } else {
+      remainingMs = Math.max(0, endsAtMs - (clientNowMs + offsetMs));
+    }
   }
 
   const isExpired = remainingMs === 0 && !isPaused;
+  const isDark = theme === 'dark';
 
   const sizeStyles = {
     compact: {
       wrapper: 'flex items-center gap-2',
-      label: 'text-xs font-medium text-neutral-600',
+      label: isDark
+        ? 'text-xs font-medium text-[#9C8F7D]'
+        : 'text-xs font-medium text-neutral-600',
       clock: 'font-mono text-sm font-semibold tabular-nums tracking-tight',
-      badge:
-        'rounded border border-amber-700 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900',
+      badge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32]/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#C43D32]',
+      endedBadge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32]/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#C43D32]',
     },
     default: {
       wrapper: 'flex flex-col gap-1',
-      label: 'text-xs font-medium uppercase tracking-wider text-neutral-500',
-      clock: 'font-mono text-2xl font-semibold tabular-nums tracking-tight',
-      badge:
-        'rounded border border-amber-700 bg-amber-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-900',
+      label: isDark
+        ? 'text-xs font-medium uppercase tracking-wider text-[#9C8F7D]'
+        : 'text-xs font-medium uppercase tracking-wider text-neutral-600',
+      clock: 'font-mono text-3xl font-bold tabular-nums tracking-tight',
+      badge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#C43D32]',
+      endedBadge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32]/20 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#C43D32]',
     },
     large: {
       wrapper: 'flex flex-col gap-1.5',
-      label: 'text-sm font-semibold uppercase tracking-widest text-neutral-500',
+      label: isDark
+        ? 'text-xs font-semibold uppercase tracking-widest text-[#9C8F7D]'
+        : 'text-xs font-semibold uppercase tracking-widest text-neutral-600',
       clock: 'font-mono text-5xl font-bold tabular-nums tracking-tight',
-      badge:
-        'rounded border border-amber-700 bg-amber-50 px-2.5 py-1 text-xs font-bold uppercase tracking-widest text-amber-900',
+      badge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32] px-2.5 py-1 text-xs font-bold uppercase tracking-widest text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-2.5 py-1 text-xs font-bold uppercase tracking-widest text-[#C43D32]',
+      endedBadge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32]/20 px-2.5 py-1 text-xs font-bold uppercase tracking-widest text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-2.5 py-1 text-xs font-bold uppercase tracking-widest text-[#C43D32]',
+    },
+    projector: {
+      wrapper: 'flex flex-col gap-2',
+      label: isDark
+        ? 'text-sm font-bold uppercase tracking-widest text-[#9C8F7D] 2xl:text-base'
+        : 'text-sm font-bold uppercase tracking-widest text-neutral-600',
+      clock:
+        'font-mono text-6xl font-bold tabular-nums tracking-tight 2xl:text-8xl',
+      badge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32] px-3 py-1 text-sm font-bold uppercase tracking-widest text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-3 py-1 text-sm font-bold uppercase tracking-widest text-[#C43D32]',
+      endedBadge: isDark
+        ? 'border border-[#C43D32] bg-[#C43D32]/20 px-3 py-1 text-sm font-bold uppercase tracking-widest text-[#EBD3AF]'
+        : 'border border-[#C43D32] bg-red-50 px-3 py-1 text-sm font-bold uppercase tracking-widest text-[#C43D32]',
     },
   }[size];
+
+  const clockColor = isDark
+    ? isExpired
+      ? 'text-[#C43D32]'
+      : isPaused
+        ? 'text-[#C6A269]'
+        : 'text-[#EBD3AF]'
+    : isExpired
+      ? 'text-[#C43D32]'
+      : isPaused
+        ? 'text-amber-800'
+        : 'text-neutral-950';
 
   return (
     <div className={`${sizeStyles.wrapper} ${className}`.trim()}>
       {label ? <span className={sizeStyles.label}>{label}</span> : null}
-      <div className="flex items-center gap-2">
-        <span
-          className={`${sizeStyles.clock} ${
-            isExpired
-              ? 'text-red-700'
-              : isPaused
-                ? 'text-amber-900'
-                : 'text-neutral-950'
-          }`}
-        >
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`${sizeStyles.clock} ${clockColor}`}>
           {remainingMs !== null ? formatDuration(remainingMs) : '--:--'}
         </span>
         {isPaused ? <span className={sizeStyles.badge}>PAUSED</span> : null}
         {isExpired ? (
-          <span className="rounded border border-red-700 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-900">
-            ENDED
-          </span>
+          <span className={sizeStyles.endedBadge}>ENDED</span>
         ) : null}
       </div>
     </div>

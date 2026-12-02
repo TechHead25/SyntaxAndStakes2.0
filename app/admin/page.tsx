@@ -1,16 +1,33 @@
 import { redirect } from 'next/navigation';
-import { AdminDashboard } from '@/components/admin/AdminDashboard';
+import { AdminDashboard, type AdminTab } from '@/components/admin/AdminDashboard';
 import { isDevMockEnabled, MOCK_PROFILES } from '@/lib/mock';
+import { getModuleRouteAvailability } from '@/lib/routes';
 import { getCurrentUserProfile } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage() {
+interface AdminPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+function parseAdminTab(raw?: string): AdminTab {
+  if (raw === 'teams') return 'teams';
+  if (raw === 'staff') return 'staff';
+  return 'event';
+}
+
+export default async function AdminPage({ searchParams }: AdminPageProps) {
+  const params = await searchParams;
+  const initialTab = parseAdminTab(params.tab);
+  const routeAvailability = getModuleRouteAvailability();
+
   if (isDevMockEnabled()) {
     return (
       <AdminDashboard
         profile={MOCK_PROFILES.admin}
         devMockEnabled={true}
+        initialTab={initialTab}
+        routeAvailability={routeAvailability}
       />
     );
   }
@@ -27,6 +44,8 @@ export default async function AdminPage() {
     <AdminDashboard
       profile={session.profile}
       devMockEnabled={false}
+      initialTab={initialTab}
+      routeAvailability={routeAvailability}
     />
   );
 }

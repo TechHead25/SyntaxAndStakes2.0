@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Timer } from '@/components/Timer';
 import { useToast } from '@/components/Toast';
 import { callRpc } from '@/lib/rpc';
@@ -17,10 +16,17 @@ import type {
 export interface EventTabProps {
   displayState: DisplayState | null;
   eventState: EventStateRow | null;
+  isStale?: boolean;
   onRefreshAll: () => Promise<void>;
 }
 
 type QualifySource = 'r1' | 'r2' | 'r3';
+
+const ROUND_LABELS: Record<1 | 2 | 3, { num: string; name: string; full: string }> = {
+  1: { num: '01', name: 'Housie', full: '01 / Housie' },
+  2: { num: '02', name: 'Chaos', full: '02 / Chaos' },
+  3: { num: '03', name: 'Auction', full: '03 / Auction' },
+};
 
 function formatTimestamp(iso: string | null): string {
   if (!iso) return 'None';
@@ -33,9 +39,17 @@ function formatTimestamp(iso: string | null): string {
   });
 }
 
+function formatBoardLabel(board: BoardKind | null): string {
+  if (!board) return 'None';
+  if (board === 'r1') return '01 / Housie';
+  if (board === 'r2') return '02 / Chaos';
+  return '03 / Auction';
+}
+
 export function EventTab({
   displayState,
   eventState,
+  isStale = false,
   onRefreshAll,
 }: EventTabProps) {
   const toast = useToast();
@@ -62,6 +76,8 @@ export function EventTab({
   // Qualification state
   const [qualifySource, setQualifySource] = useState<QualifySource>('r1');
   const [topNInput, setTopNInput] = useState('30');
+  const topNEditedRef = useRef(false);
+  const initializedSelectionRef = useRef(false);
   const [r1Rows, setR1Rows] = useState<R1LeaderboardRow[]>([]);
   const [r2Rows, setR2Rows] = useState<R2LeaderboardRow[]>([]);
   const [r3Rows, setR3Rows] = useState<R3LeaderboardRow[]>([]);
@@ -73,9 +89,55 @@ export function EventTab({
   const isPaused = Boolean(displayState?.event.paused_at ?? eventState?.paused_at);
   const currentRound = displayState?.event.round ?? eventState?.round ?? 0;
   const currentBoard = displayState?.event.board ?? eventState?.board ?? null;
+  const configuredTarget =
+    qualifySource === 'r1'
+      ? (eventState?.r1_qualify_n ?? 30)
+      : qualifySource === 'r2'
+        ? (eventState?.r2_qualify_n ?? 15)
+        : null;
+
+  // Auto-expire two-click confirmations after 10 seconds to prevent stale accidental clicks.
+  useEffect(() => {
+    if (confirmCloseRound === null) return;
+    const id = window.setTimeout(() => setConfirmCloseRound(null), 10_000);
+    return () => window.clearTimeout(id);
+  }, [confirmCloseRound]);
+
+  useEffect(() => {
+    if (confirmFreezeRound === null) return;
+    const id = window.setTimeout(() => setConfirmFreezeRound(null), 10_000);
+    return () => window.clearTimeout(id);
+  }, [confirmFreezeRound]);
+
+  useEffect(() => {
+    if (!confirmQualify) return;
+    const id = window.setTimeout(() => setConfirmQualify(false), 10_000);
+    return () => window.clearTimeout(id);
+  }, [confirmQualify]);
+
+  // Sync authoritative configured target into Top N input before manual edits.
+  useEffect(() => {
+    if (topNEditedRef.current || qualifySource === 'r3' || !eventState) return;
+    const authTarget =
+      qualifySource === 'r1' ? eventState.r1_qualify_n : eventState.r2_qualify_n;
+    const id = window.setTimeout(() => {
+      setTopNInput(String(authTarget));
+      const rows = qualifySource === 'r1' ? r1Rows : r2Rows;
+      if (!initializedSelectionRef.current && rows.length > 0) {
+        setSelectedTeamIds(rows.slice(0, authTarget).map((r) => r.team_id));
+        initializedSelectionRef.current = true;
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [eventState, qualifySource, r1Rows, r2Rows]);
 
   const applyTopNSelection = useCallback(
-    (source: QualifySource, nValue: number, r1: R1LeaderboardRow[], r2: R2LeaderboardRow[]) => {
+    (
+      source: QualifySource,
+      nValue: number,
+      r1: R1LeaderboardRow[],
+      r2: R2LeaderboardRow[],
+    ) => {
       const count = Math.max(0, nValue);
       if (source === 'r1') {
         setSelectedTeamIds(r1.slice(0, count).map((r) => r.team_id));
@@ -90,31 +152,44 @@ export function EventTab({
   );
 
   const loadLeaderboard = useCallback(
-    async (source: QualifySource, overrideN?: number) => {
+    async (
+      source: QualifySource,
+      options?: { resetSelection?: boolean; overrideN?: number },
+    ) => {
       setLoadingBoard(true);
       setBoardError(null);
+      setConfirmQualify(false);
       try {
         if (source === 'r1') {
           const rows = await callRpc<R1LeaderboardRow[]>('r1_leaderboard');
           const safeRows = rows ?? [];
           setR1Rows(safeRows);
-          const n =
-            overrideN ??
-            (Number.parseInt(topNInput, 10) || (eventState?.r1_qualify_n ?? 30));
-          applyTopNSelection('r1', n, safeRows, r2Rows);
+          if (options?.resetSelection) {
+            const n =
+              options.overrideN ??
+              (Number.parseInt(topNInput, 10) || (eventState?.r1_qualify_n ?? 30));
+            applyTopNSelection('r1', n, safeRows, r2Rows);
+          } else {
+            const validIds = new Set(safeRows.map((r) => r.team_id));
+            setSelectedTeamIds((prev) => prev.filter((id) => validIds.has(id)));
+          }
         } else if (source === 'r2') {
           const rows = await callRpc<R2LeaderboardRow[]>('r2_leaderboard');
           const safeRows = rows ?? [];
           setR2Rows(safeRows);
-          const n =
-            overrideN ??
-            (Number.parseInt(topNInput, 10) || (eventState?.r2_qualify_n ?? 15));
-          applyTopNSelection('r2', n, r1Rows, safeRows);
+          if (options?.resetSelection) {
+            const n =
+              options.overrideN ??
+              (Number.parseInt(topNInput, 10) || (eventState?.r2_qualify_n ?? 15));
+            applyTopNSelection('r2', n, r1Rows, safeRows);
+          } else {
+            const validIds = new Set(safeRows.map((r) => r.team_id));
+            setSelectedTeamIds((prev) => prev.filter((id) => validIds.has(id)));
+          }
         } else {
           const rows = await callRpc<R3LeaderboardRow[]>('r3_leaderboard');
           setR3Rows(rows ?? []);
           setSelectedTeamIds([]);
-          setConfirmQualify(false);
         }
       } catch (err) {
         const msg =
@@ -130,7 +205,10 @@ export function EventTab({
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      void loadLeaderboard('r1', eventState?.r1_qualify_n ?? 30);
+      void loadLeaderboard('r1', {
+        resetSelection: true,
+        overrideN: eventState?.r1_qualify_n ?? 30,
+      });
     }, 0);
     return () => window.clearTimeout(id);
     // Load initial R1 standings once on mount.
@@ -140,6 +218,8 @@ export function EventTab({
   const handleSourceChange = (next: QualifySource) => {
     setQualifySource(next);
     setConfirmQualify(false);
+    topNEditedRef.current = false;
+    initializedSelectionRef.current = false;
     const defaultN =
       next === 'r1'
         ? String(eventState?.r1_qualify_n ?? 30)
@@ -147,10 +227,14 @@ export function EventTab({
           ? String(eventState?.r2_qualify_n ?? 15)
           : '0';
     setTopNInput(defaultN);
-    void loadLeaderboard(next, Number.parseInt(defaultN, 10));
+    void loadLeaderboard(next, {
+      resetSelection: true,
+      overrideN: Number.parseInt(defaultN, 10),
+    });
   };
 
   const handleTopNChange = (raw: string) => {
+    topNEditedRef.current = true;
     setTopNInput(raw);
     const parsed = Number.parseInt(raw, 10);
     if (!Number.isNaN(parsed) && parsed >= 0) {
@@ -178,7 +262,7 @@ export function EventTab({
         const tiedCodes = r1Rows
           .filter((r) => r.rank === cutoffRank)
           .map((r) => r.code);
-        return `Tie at rank ${cutoffRank}: ${tiedCodes.join(', ')}. Review checkboxes below before confirming.`;
+        return `Tie at rank #${cutoffRank}: ${tiedCodes.join(', ')}. Review checkboxes below before confirming.`;
       }
     }
 
@@ -189,7 +273,7 @@ export function EventTab({
         const tiedCodes = r2Rows
           .filter((r) => r.rank === cutoffRank)
           .map((r) => r.code);
-        return `Tie at rank ${cutoffRank}: ${tiedCodes.join(', ')}. Review checkboxes below before confirming.`;
+        return `Tie at rank #${cutoffRank}: ${tiedCodes.join(', ')}. Review checkboxes below before confirming.`;
       }
     }
 
@@ -200,8 +284,15 @@ export function EventTab({
     key: string,
     fn: () => Promise<void>,
     successMessage: string,
+    options?: { destructive?: boolean },
   ) => {
     if (busyKey) return;
+    if (options?.destructive && isStale) {
+      toast.error(
+        'Connection is currently stale. Refresh event state before performing destructive operations.',
+      );
+      return;
+    }
     setBusyKey(key);
     try {
       await fn();
@@ -248,7 +339,9 @@ export function EventTab({
           p_seconds: seconds,
         });
       },
-      `Timer started (${mins} min).`,
+      isPaused
+        ? `Timer preloaded at ${mins} min (paused until Resume).`
+        : `Timer started (${mins} min).`,
     );
   };
 
@@ -267,7 +360,9 @@ export function EventTab({
     if (trimmed !== '') {
       const num = Number(trimmed);
       if (!Number.isInteger(num) || num < 0) {
-        toast.error('Round duration must be 0 or a positive whole number of minutes.');
+        toast.error(
+          'Round duration must be 0 or a positive whole number of minutes.',
+        );
         return;
       }
       parsedMinutes = num;
@@ -297,6 +392,7 @@ export function EventTab({
         setConfirmCloseRound(null);
       },
       `Round ${selectedRound} closed.`,
+      { destructive: true },
     );
   };
 
@@ -306,7 +402,9 @@ export function EventTab({
       async () => {
         await callRpc('set_board', { p_board: board });
       },
-      board ? `Projector board set to ${board.toUpperCase()}.` : 'Projector board cleared.',
+      board
+        ? `Projector board set to ${formatBoardLabel(board)}.`
+        : 'Projector board cleared.',
     );
 
   const handleFreezeToggle = (round: 1 | 2 | 3, currentlyFrozen: boolean) => {
@@ -323,9 +421,8 @@ export function EventTab({
         });
         setConfirmFreezeRound(null);
       },
-      currentlyFrozen
-        ? `Round ${round} unfrozen.`
-        : `Round ${round} frozen.`,
+      currentlyFrozen ? `Round ${round} unfrozen.` : `Round ${round} frozen.`,
+      { destructive: !currentlyFrozen },
     );
   };
 
@@ -344,10 +441,11 @@ export function EventTab({
           p_team_ids: selectedTeamIds,
         });
         setConfirmQualify(false);
-        await loadLeaderboard(qualifySource);
+        await loadLeaderboard(qualifySource, { resetSelection: false });
         toast.info(`${count} team(s) now qualified for Round ${targetRound}.`);
       },
       `Updated Round ${targetRound} qualification.`,
+      { destructive: true },
     );
   };
 
@@ -358,202 +456,246 @@ export function EventTab({
   ];
 
   const activeQualifyRows =
-    qualifySource === 'r1'
-      ? r1Rows
-      : qualifySource === 'r2'
-        ? r2Rows
-        : [];
+    qualifySource === 'r1' ? r1Rows : qualifySource === 'r2' ? r2Rows : [];
+
+  const activeRoundLabel =
+    currentRound === 1 || currentRound === 2 || currentRound === 3
+      ? ROUND_LABELS[currentRound].full
+      : 'Pre-Event Standby';
+
+  const timerLabelLower = (displayState?.timer.label ?? '').toLowerCase();
+  const hasRoundLabelMismatch =
+    Boolean(displayState?.timer.ends_at) &&
+    Boolean(timerLabelLower) &&
+    currentRound > 0 &&
+    ((currentRound === 1 &&
+      (timerLabelLower.includes('round 2') || timerLabelLower.includes('round 3'))) ||
+      (currentRound === 2 &&
+        (timerLabelLower.includes('round 1') || timerLabelLower.includes('round 3'))) ||
+      (currentRound === 3 &&
+        (timerLabelLower.includes('round 1') || timerLabelLower.includes('round 2'))));
 
   return (
     <div className="space-y-6">
-      {/* Top Row: Event Overview + Emergency Pause / Global Timer */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Event Overview */}
-        <section className="border border-neutral-300 bg-white p-5 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
-                Event Overview
+      {/* ABOVE THE FOLD: Live Stage & Global Event Clock */}
+      <section className="rounded border border-[#51463A]/80 bg-[#24211C] p-5">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Active Round + Deadlines */}
+          <div className="space-y-4 lg:col-span-4">
+            <div className="flex items-center justify-between border-b border-[#51463A]/60 pb-2">
+              <h2 className="text-base font-bold text-[#EBD3AF]">
+                Live Competition State
               </h2>
-              <p className="text-xs text-neutral-500">
-                Authoritative state from display_state() and event_state
-              </p>
+              <span
+                className={`rounded border px-2 py-0.5 text-xs font-bold ${
+                  isPaused
+                    ? 'border-[#C43D32] bg-[#C43D32]/20 text-[#EBD3AF]'
+                    : 'border-[#43866A] bg-[#43866A]/20 text-[#EBD3AF]'
+                }`}
+              >
+                {isPaused ? 'Paused' : 'Running'}
+              </span>
             </div>
-            <span
-              className={`rounded border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider ${
-                isPaused
-                  ? 'border-amber-700 bg-amber-50 text-amber-950'
-                  : 'border-emerald-700 bg-emerald-50 text-emerald-950'
-              }`}
-            >
-              {isPaused ? 'PAUSED' : 'RUNNING'}
+
+            <div>
+              <p className="text-xs text-[#B8AA95]">Active Round</p>
+              <p className="ss-font-display mt-0.5 text-3xl text-[#EBD3AF]">
+                {activeRoundLabel}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-3 text-xs text-[#B8AA95]">
+                <span>
+                  Housie:{' '}
+                  <strong
+                    className={
+                      displayState?.event.r1_open
+                        ? 'text-[#43866A]'
+                        : 'text-[#EBD3AF]'
+                    }
+                  >
+                    {displayState?.event.r1_open ? 'Open' : 'Closed'}
+                  </strong>
+                  {displayState?.event.r1_deadline
+                    ? ` (until ${formatTimestamp(displayState.event.r1_deadline)})`
+                    : ''}
+                </span>
+                <span>
+                  Chaos:{' '}
+                  <strong
+                    className={
+                      displayState?.event.r2_open
+                        ? 'text-[#43866A]'
+                        : 'text-[#EBD3AF]'
+                    }
+                  >
+                    {displayState?.event.r2_open ? 'Open' : 'Closed'}
+                  </strong>
+                  {displayState?.event.r2_deadline
+                    ? ` (until ${formatTimestamp(displayState.event.r2_deadline)})`
+                    : ''}
+                </span>
+              </div>
+            </div>
+
+            <div className="border-t border-[#51463A]/50 pt-3 text-xs text-[#B8AA95]">
+              <span>Projector Board: </span>
+              <strong className="font-semibold text-[#C6A269]">
+                {formatBoardLabel(currentBoard)}
+              </strong>
+              {displayState?.lot ? (
+                <span className="ml-2">
+                  · Lot #{displayState.lot.seq} ({displayState.lot.status})
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Global Countdown + Emergency Pause / Resume */}
+          <div className="border-t border-[#51463A]/60 pt-5 lg:col-span-4 lg:border-t-0 lg:border-x lg:px-6 lg:pt-0">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-bold text-[#EBD3AF]">
+                Global Event Clock
+              </h2>
+              <span className="text-[11px] text-[#B8AA95]">
+                Independent of active round
+              </span>
+            </div>
+
+            <div className="mt-3">
+              <Timer
+                label={displayState?.timer.label ?? 'No active timer'}
+                endsAt={displayState?.timer.ends_at ?? null}
+                pausedAt={displayState?.timer.paused_at ?? null}
+                serverNow={displayState?.server_now ?? null}
+                syncServerClock={false}
+                size="large"
+                theme="dark"
+              />
+            </div>
+
+            {hasRoundLabelMismatch ? (
+              <p className="mt-2 text-xs text-[#C6A269]">
+                Note: Timer label ({displayState?.timer.label}) differs from active round ({activeRoundLabel}).
+              </p>
+            ) : null}
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={handlePause}
+                disabled={isPaused || busyKey !== null}
+                className="min-h-[44px] rounded border border-[#C43D32] bg-[#C43D32] px-4 py-2.5 text-sm font-bold uppercase tracking-wider text-[#EBD3AF] transition-colors hover:bg-[#A63128] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EBD3AF] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {busyKey === 'pause' ? 'Pausing…' : 'PAUSE EVENT'}
+              </button>
+              <button
+                type="button"
+                onClick={handleResume}
+                disabled={!isPaused || busyKey !== null}
+                className="min-h-[44px] rounded border border-[#43866A] bg-[#43866A] px-4 py-2.5 text-sm font-bold uppercase tracking-wider text-[#EBD3AF] transition-colors hover:bg-[#366E57] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EBD3AF] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {busyKey === 'resume' ? 'Resuming…' : 'RESUME EVENT'}
+              </button>
+            </div>
+          </div>
+
+          {/* Timer Setter */}
+          <div className="border-t border-[#51463A]/60 pt-5 lg:col-span-4 lg:border-t-0 lg:pt-0">
+            <h2 className="text-base font-bold text-[#EBD3AF]">
+              Set Global Timer
+            </h2>
+            <p className="mt-0.5 text-xs text-[#B8AA95]">
+              {isPaused
+                ? 'Event is paused: starting a timer preloads it frozen until Resume.'
+                : 'Broadcasts a countdown across admin consoles and the projector.'}
+            </p>
+
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="col-span-2">
+                  <label
+                    htmlFor="timer-label"
+                    className="block text-xs font-medium text-[#B8AA95]"
+                  >
+                    Label
+                  </label>
+                  <input
+                    id="timer-label"
+                    type="text"
+                    placeholder="e.g. Round 2 Build"
+                    value={timerLabel}
+                    onChange={(e) => setTimerLabel(e.target.value)}
+                    disabled={busyKey !== null}
+                    className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]/60 focus:border-[#C6A269] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="timer-minutes"
+                    className="block text-xs font-medium text-[#B8AA95]"
+                  >
+                    Minutes
+                  </label>
+                  <input
+                    id="timer-minutes"
+                    type="number"
+                    min="1"
+                    step="any"
+                    value={timerMinutes}
+                    onChange={(e) => setTimerMinutes(e.target.value)}
+                    disabled={busyKey !== null}
+                    className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleTimerStart}
+                  disabled={busyKey !== null}
+                  className="min-h-[40px] rounded border border-[#C6A269] bg-[#C6A269] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#171511] hover:bg-[#D6B57E] disabled:opacity-50"
+                >
+                  {busyKey === 'timer-start' ? 'Starting…' : 'Start Timer'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTimerClear}
+                  disabled={busyKey !== null}
+                  className="min-h-[40px] rounded border border-[#51463A] bg-[#171511] px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#EBD3AF] hover:border-[#9C8F7D] disabled:opacity-50"
+                >
+                  {busyKey === 'timer-clear' ? 'Clearing…' : 'Clear Timer'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ABOVE THE FOLD ROW 2: Round Controls + Projector Output */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Round Controls */}
+        <section className="rounded border border-[#51463A]/80 bg-[#24211C] p-5">
+          <div className="flex items-center justify-between border-b border-[#51463A]/60 pb-3">
+            <h2 className="text-base font-bold text-[#EBD3AF]">
+              Round Controls
+            </h2>
+            <span className="text-xs text-[#B8AA95]">
+              Open sets active round
             </span>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div className="border border-neutral-200 bg-neutral-50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Current Round
-              </p>
-              <p className="mt-1 font-mono text-xl font-bold text-neutral-950">
-                {currentRound === 0 ? 'Pre-Event' : `Round ${currentRound}`}
-              </p>
-              <p className="mt-1 text-xs text-neutral-600">
-                R1: {displayState?.event.r1_open ? 'Open' : 'Closed'} · R2:{' '}
-                {displayState?.event.r2_open ? 'Open' : 'Closed'}
-              </p>
-            </div>
-
-            <div className="border border-neutral-200 bg-neutral-50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Published Board
-              </p>
-              <p className="mt-1 font-mono text-xl font-bold uppercase text-neutral-950">
-                {currentBoard ?? 'None'}
-              </p>
-              <p className="mt-1 text-xs text-neutral-600">
-                {displayState?.lot
-                  ? `Lot #${displayState.lot.seq}: ${displayState.lot.status}`
-                  : 'No live auction lot'}
-              </p>
-            </div>
-
-            <div className="border border-neutral-200 bg-neutral-50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                Global Timer
-              </p>
-              <div className="mt-1">
-                <Timer
-                  label={displayState?.timer.label ?? 'Idle'}
-                  endsAt={displayState?.timer.ends_at ?? null}
-                  pausedAt={displayState?.timer.paused_at ?? null}
-                  serverNow={displayState?.server_now ?? null}
-                  syncServerClock={false}
-                  size="default"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 grid gap-2 text-xs text-neutral-600 sm:grid-cols-2">
-            <div className="rounded border border-neutral-200 px-3 py-2">
-              <span className="font-semibold text-neutral-800">R1 Deadline:</span>{' '}
-              <span className="font-mono">
-                {formatTimestamp(displayState?.event.r1_deadline ?? null)}
-              </span>
-            </div>
-            <div className="rounded border border-neutral-200 px-3 py-2">
-              <span className="font-semibold text-neutral-800">R2 Deadline:</span>{' '}
-              <span className="font-mono">
-                {formatTimestamp(displayState?.event.r2_deadline ?? null)}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* Global Timer & Emergency Pause */}
-        <section className="border border-neutral-300 bg-white p-5 lg:col-span-5">
-          <div className="border-b border-neutral-200 pb-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
-              Global Timer &amp; Event Clock
-            </h2>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={handlePause}
-              disabled={isPaused || busyKey !== null}
-              className="rounded border border-red-900 bg-red-700 px-4 py-3.5 text-sm font-bold uppercase tracking-wider text-white hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {busyKey === 'pause' ? 'Pausing…' : 'PAUSE EVENT'}
-            </button>
-            <button
-              type="button"
-              onClick={handleResume}
-              disabled={!isPaused || busyKey !== null}
-              className="rounded border border-emerald-900 bg-emerald-700 px-4 py-3.5 text-sm font-bold uppercase tracking-wider text-white hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {busyKey === 'resume' ? 'Resuming…' : 'RESUME EVENT'}
-            </button>
-          </div>
-
-          <div className="mt-4 space-y-3 border-t border-neutral-200 pt-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="timer-label"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
-                >
-                  Timer Label
-                </label>
-                <input
-                  id="timer-label"
-                  type="text"
-                  placeholder="e.g. Round 2 Build"
-                  value={timerLabel}
-                  onChange={(e) => setTimerLabel(e.target.value)}
-                  disabled={busyKey !== null}
-                  className="mt-1 block w-full rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="timer-minutes"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
-                >
-                  Minutes
-                </label>
-                <input
-                  id="timer-minutes"
-                  type="number"
-                  min="1"
-                  step="any"
-                  value={timerMinutes}
-                  onChange={(e) => setTimerMinutes(e.target.value)}
-                  disabled={busyKey !== null}
-                  className="mt-1 block w-full rounded border border-neutral-300 px-3 py-1.5 font-mono text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleTimerStart}
-                disabled={busyKey !== null}
-                className="rounded border border-neutral-950 bg-neutral-950 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {busyKey === 'timer-start' ? 'Starting…' : 'Start Timer'}
-              </button>
-              <button
-                type="button"
-                onClick={handleTimerClear}
-                disabled={busyKey !== null}
-                className="rounded border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-800 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {busyKey === 'timer-clear' ? 'Clearing…' : 'Clear Timer'}
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Middle Row: Round Controls | Projector Control | Freeze Controls */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Round Controls */}
-        <section className="border border-neutral-300 bg-white p-5">
-          <h2 className="border-b border-neutral-200 pb-3 text-sm font-bold uppercase tracking-wider text-neutral-950">
-            Round Controls
-          </h2>
-
           <div className="mt-4 space-y-4">
-            <div>
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                Select Round
-              </span>
-              <div className="mt-1.5 grid grid-cols-3 gap-2">
-                {([1, 2, 3] as const).map((r) => (
+            <div className="grid grid-cols-3 gap-2.5">
+              {([1, 2, 3] as const).map((r) => {
+                const isSelected = selectedRound === r;
+                const isLiveRound = currentRound === r;
+                const roundIsOpen =
+                  r === 1
+                    ? Boolean(displayState?.event.r1_open)
+                    : r === 2
+                      ? Boolean(displayState?.event.r2_open)
+                      : currentRound === 3;
+                return (
                   <button
                     key={r}
                     type="button"
@@ -561,48 +703,59 @@ export function EventTab({
                       setSelectedRound(r);
                       setConfirmCloseRound(null);
                     }}
-                    className={`rounded border px-3 py-2 text-xs font-semibold uppercase tracking-wider ${
-                      selectedRound === r
-                        ? 'border-neutral-950 bg-neutral-950 text-white'
-                        : 'border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100'
+                    className={`rounded border px-3 py-2.5 text-left transition-colors ${
+                      isSelected
+                        ? 'border-[#C6A269] bg-[#EBD3AF] text-[#171511]'
+                        : 'border-[#51463A] bg-[#171511] text-[#EBD3AF] hover:border-[#9C8F7D]'
                     }`}
                   >
-                    Round {r}
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-mono font-bold">
+                      <span>{ROUND_LABELS[r].num}</span>
+                      <span
+                        className={
+                          roundIsOpen
+                            ? isSelected
+                              ? 'text-[#2D614B]'
+                              : 'text-[#43866A]'
+                            : 'opacity-60'
+                        }
+                      >
+                        {isLiveRound ? 'Active' : roundIsOpen ? 'Open' : 'Closed'}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-sm font-bold">
+                      {ROUND_LABELS[r].name}
+                    </div>
                   </button>
-                ))}
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-40">
+                <label
+                  htmlFor="round-minutes"
+                  className="block text-xs font-medium text-[#B8AA95]"
+                >
+                  Duration (minutes)
+                </label>
+                <input
+                  id="round-minutes"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={roundMinutes}
+                  onChange={(e) => setRoundMinutes(e.target.value)}
+                  disabled={busyKey !== null}
+                  className="mt-1 block w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
+                />
               </div>
-            </div>
 
-            <div>
-              <label
-                htmlFor="round-minutes"
-                className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
-              >
-                Duration (minutes)
-              </label>
-              <input
-                id="round-minutes"
-                type="number"
-                min="0"
-                step="1"
-                value={roundMinutes}
-                onChange={(e) => setRoundMinutes(e.target.value)}
-                disabled={busyKey !== null}
-                className="mt-1 block w-full rounded border border-neutral-300 px-3 py-1.5 font-mono text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
-              />
-              <p className="mt-1 text-[11px] text-neutral-500">
-                {selectedRound === 3
-                  ? 'Round 3 sets the active round; individual lots manage their own timers.'
-                  : 'Enter 0 or leave blank for no deadline.'}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleRoundOpen}
                 disabled={busyKey !== null}
-                className="rounded border border-neutral-950 bg-neutral-950 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-[42px] rounded border border-[#C6A269] bg-[#C6A269] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#171511] hover:bg-[#D6B57E] disabled:opacity-50"
               >
                 {busyKey === 'round-open'
                   ? 'Opening…'
@@ -615,7 +768,7 @@ export function EventTab({
                     type="button"
                     onClick={handleRoundClose}
                     disabled={busyKey !== null}
-                    className="rounded border border-red-800 bg-red-700 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-[42px] rounded border border-[#C43D32] bg-[#C43D32] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#EBD3AF] hover:bg-[#A63128] disabled:opacity-50"
                   >
                     {busyKey === 'round-close'
                       ? 'Closing…'
@@ -625,7 +778,7 @@ export function EventTab({
                     type="button"
                     onClick={() => setConfirmCloseRound(null)}
                     disabled={busyKey !== null}
-                    className="rounded border border-neutral-300 bg-white px-2.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                    className="min-h-[42px] rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-xs text-[#B8AA95] hover:text-[#EBD3AF]"
                   >
                     Cancel
                   </button>
@@ -635,42 +788,49 @@ export function EventTab({
                   type="button"
                   onClick={handleRoundClose}
                   disabled={busyKey !== null}
-                  className="rounded border border-red-300 bg-white px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-[42px] rounded border border-[#C43D32]/70 bg-[#171511] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#C43D32] hover:border-[#C43D32] hover:bg-[#C43D32]/15 disabled:opacity-50"
                 >
                   Close Round {selectedRound}
                 </button>
               )}
             </div>
+
+            <p className="text-xs text-[#B8AA95]">
+              {selectedRound === 3
+                ? 'Opening Round 3 activates the auction stage; lots manage individual timers.'
+                : 'Enter 0 or leave blank to open without a fixed deadline.'}
+            </p>
           </div>
         </section>
 
-        {/* Projector Control */}
-        <section className="border border-neutral-300 bg-white p-5">
-          <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
-              Projector Control
-            </h2>
-            <a
-              href="/display"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded border border-neutral-900 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-100"
-            >
-              Open Projector
-            </a>
+        {/* Projector Output Control */}
+        <section className="flex flex-col justify-between rounded border border-[#51463A]/80 bg-[#24211C] p-5">
+          <div>
+            <div className="flex items-center justify-between border-b border-[#51463A]/60 pb-3">
+              <h2 className="text-base font-bold text-[#EBD3AF]">
+                Projector Output
+              </h2>
+              <a
+                href="/display"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded border border-[#C6A269]/70 bg-[#171511] px-3 py-1 text-xs font-bold text-[#C6A269] transition-colors hover:bg-[#C6A269] hover:text-[#171511]"
+              >
+                Open Projector ↗
+              </a>
+            </div>
+            <p className="mt-3 text-xs text-[#B8AA95]">
+              Choose which scoreboard is currently shown on the stage display, or return to the active stage feed.
+            </p>
           </div>
 
-          <p className="mt-3 text-xs text-neutral-600">
-            Select which leaderboard is published to <code className="font-mono">/display</code>.
-          </p>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
             {(
               [
-                { value: null, label: 'None' },
-                { value: 'r1', label: 'Round 1' },
-                { value: 'r2', label: 'Round 2' },
-                { value: 'r3', label: 'Round 3' },
+                { value: null, label: 'None (Stage Feed)' },
+                { value: 'r1', label: '01 / Housie Board' },
+                { value: 'r2', label: '02 / Chaos Board' },
+                { value: 'r3', label: '03 / Auction Board' },
               ] as const
             ).map((opt) => {
               const active = currentBoard === opt.value;
@@ -680,10 +840,10 @@ export function EventTab({
                   type="button"
                   onClick={() => handleBoardChange(opt.value)}
                   disabled={busyKey !== null}
-                  className={`rounded border px-3 py-2.5 text-xs font-semibold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`min-h-[44px] rounded border px-3 py-2 text-xs font-bold tracking-wide transition-colors disabled:opacity-50 ${
                     active
-                      ? 'border-neutral-950 bg-neutral-950 text-white'
-                      : 'border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100'
+                      ? 'border-[#C43D32] bg-[#C43D32] text-[#EBD3AF]'
+                      : 'border-[#51463A] bg-[#171511] text-[#EBD3AF] hover:border-[#C6A269]'
                   }`}
                 >
                   {opt.label}
@@ -692,113 +852,36 @@ export function EventTab({
             })}
           </div>
         </section>
-
-        {/* Freeze Controls */}
-        <section className="border border-neutral-300 bg-white p-5">
-          <h2 className="border-b border-neutral-200 pb-3 text-sm font-bold uppercase tracking-wider text-neutral-950">
-            Freeze Controls
-          </h2>
-          <p className="mt-3 text-xs text-neutral-600">
-            Freezing blocks scoring/claims/submissions for that round. Freezing
-            requires two-click confirmation.
-          </p>
-
-          <div className="mt-3 space-y-2.5">
-            {freezeStates.map(({ round, frozen }) => (
-              <div
-                key={round}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-200 bg-neutral-50 px-3 py-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-900">
-                    Round {round}
-                  </span>
-                  <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                      frozen
-                        ? 'border-red-700 bg-red-50 text-red-900'
-                        : 'border-neutral-300 bg-white text-neutral-600'
-                    }`}
-                  >
-                    {frozen ? 'Frozen' : 'Writable'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {!frozen && confirmFreezeRound === round ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleFreezeToggle(round, frozen)}
-                        disabled={busyKey !== null}
-                        className="rounded border border-red-800 bg-red-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
-                      >
-                        Confirm Freeze
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmFreezeRound(null)}
-                        disabled={busyKey !== null}
-                        className="rounded border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-100"
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleFreezeToggle(round, frozen)}
-                      disabled={busyKey !== null}
-                      className={`rounded border px-2.5 py-1 text-xs font-semibold disabled:opacity-50 ${
-                        frozen
-                          ? 'border-neutral-900 bg-white text-neutral-900 hover:bg-neutral-100'
-                          : 'border-red-300 bg-white text-red-800 hover:bg-red-50'
-                      }`}
-                    >
-                      {frozen ? 'Unfreeze' : 'Freeze'}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
       </div>
 
-      {/* Qualification Management */}
-      <section className="border border-neutral-300 bg-white p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200 pb-4">
+      {/* BELOW THE FOLD: Qualification & Authoritative Standings */}
+      <section className="rounded border border-[#51463A]/80 bg-[#24211C] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#51463A]/60 pb-4">
           <div>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-950">
+            <h2 className="text-base font-bold text-[#EBD3AF]">
               Qualification &amp; Authoritative Standings
             </h2>
-            <p className="mt-1 text-xs text-neutral-600">
-              Uses <code className="font-mono">r1_leaderboard()</code>,{' '}
-              <code className="font-mono">r2_leaderboard()</code>, and{' '}
-              <code className="font-mono">r3_leaderboard()</code>. In{' '}
-              <code className="font-mono">schema.sql</code>,{' '}
-              <code className="font-mono">set_qualified(p_round, p_team_ids)</code>{' '}
-              advances selected teams to Round 2 (from R1) or Round 3 (from R2)
-              and resets unselected teams above that threshold.
+            <p className="mt-1 text-xs text-[#B8AA95]">
+              Review standings, inspect ties without auto-breaking them, and advance selected teams to the next round.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { id: 'r1', label: 'R1 → Qualify R2' },
-                { id: 'r2', label: 'R2 → Qualify R3' },
-                { id: 'r3', label: 'R3 Standings' },
+                { id: 'r1', label: '01 Housie → Qualify R2' },
+                { id: 'r2', label: '02 Chaos → Qualify R3' },
+                { id: 'r3', label: '03 Auction Standings' },
               ] as const
             ).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => handleSourceChange(opt.id)}
-                className={`rounded border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider ${
+                className={`min-h-[38px] rounded border px-3 py-1.5 text-xs font-bold transition-colors ${
                   qualifySource === opt.id
-                    ? 'border-neutral-950 bg-neutral-950 text-white'
-                    : 'border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100'
+                    ? 'border-[#C6A269] bg-[#EBD3AF] text-[#171511]'
+                    : 'border-[#51463A] bg-[#171511] text-[#B8AA95] hover:text-[#EBD3AF]'
                 }`}
               >
                 {opt.label}
@@ -813,37 +896,69 @@ export function EventTab({
               <div>
                 <label
                   htmlFor="qualify-top-n"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600"
+                  className="block text-xs font-medium text-[#B8AA95]"
                 >
-                  Top N Teams
+                  Top N Quick-Select{' '}
+                  {configuredTarget !== null ? (
+                    <span className="text-[#C6A269]">
+                      (Configured target: {configuredTarget})
+                    </span>
+                  ) : null}
                 </label>
-                <input
-                  id="qualify-top-n"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={topNInput}
-                  onChange={(e) => handleTopNChange(e.target.value)}
-                  className="mt-1 w-28 rounded border border-neutral-300 px-3 py-1.5 font-mono text-sm text-neutral-950 focus:border-neutral-950 focus:outline-none"
-                />
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    id="qualify-top-n"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={topNInput}
+                    onChange={(e) => handleTopNChange(e.target.value)}
+                    className="w-24 rounded border border-[#51463A] bg-[#171511] px-3 py-1.5 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
+                  />
+                  {configuredTarget !== null &&
+                  topNInput !== String(configuredTarget) ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        topNEditedRef.current = false;
+                        setTopNInput(String(configuredTarget));
+                        applyTopNSelection(
+                          qualifySource,
+                          configuredTarget,
+                          r1Rows,
+                          r2Rows,
+                        );
+                      }}
+                      className="rounded border border-[#51463A] bg-[#171511] px-2.5 py-1.5 text-xs text-[#C6A269] hover:border-[#C6A269]"
+                    >
+                      Use Target ({configuredTarget})
+                    </button>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
             <button
               type="button"
-              onClick={() => void loadLeaderboard(qualifySource)}
+              onClick={() =>
+                void loadLeaderboard(qualifySource, { resetSelection: false })
+              }
               disabled={loadingBoard}
-              className="rounded border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
+              className="min-h-[38px] rounded border border-[#51463A] bg-[#171511] px-3.5 py-1.5 text-xs font-semibold text-[#EBD3AF] hover:border-[#C6A269] disabled:opacity-50"
             >
               {loadingBoard ? 'Loading…' : 'Refresh Standings'}
             </button>
           </div>
 
           {qualifySource !== 'r3' ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-neutral-700">
-                Selected: <strong className="font-mono">{selectedTeamIds.length}</strong>{' '}
-                team(s) for Round {qualifySource === 'r1' ? 2 : 3}
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs text-[#B8AA95]">
+                Selected:{' '}
+                <strong className="font-mono text-[#C6A269]">
+                  {selectedTeamIds.length}
+                </strong>{' '}
+                of {activeQualifyRows.length} loaded for Round{' '}
+                {qualifySource === 'r1' ? 2 : 3}
               </span>
 
               {confirmQualify ? (
@@ -852,7 +967,7 @@ export function EventTab({
                     type="button"
                     onClick={handleQualifySubmit}
                     disabled={busyKey !== null}
-                    className="rounded border border-red-800 bg-red-700 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-red-800 disabled:opacity-50"
+                    className="min-h-[40px] rounded border border-[#C43D32] bg-[#C43D32] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#EBD3AF] hover:bg-[#A63128] disabled:opacity-50"
                   >
                     {busyKey === 'qualify'
                       ? 'Saving…'
@@ -862,7 +977,7 @@ export function EventTab({
                     type="button"
                     onClick={() => setConfirmQualify(false)}
                     disabled={busyKey !== null}
-                    className="rounded border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-700 hover:bg-neutral-100"
+                    className="min-h-[40px] rounded border border-[#51463A] bg-[#171511] px-3 py-1.5 text-xs text-[#B8AA95] hover:text-[#EBD3AF]"
                   >
                     Cancel
                   </button>
@@ -872,24 +987,35 @@ export function EventTab({
                   type="button"
                   onClick={handleQualifySubmit}
                   disabled={busyKey !== null || activeQualifyRows.length === 0}
-                  className="rounded border border-neutral-950 bg-neutral-950 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-[40px] rounded border border-[#C6A269] bg-[#C6A269] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#171511] hover:bg-[#D6B57E] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Apply Qualification
                 </button>
               )}
             </div>
           ) : (
-            <span className="text-xs text-neutral-500">
-              Round 3 is the final round; qualification applies to Rounds 2 and 3.
+            <span className="text-xs text-[#B8AA95]">
+              Final championship round — auction results update live.
             </span>
           )}
         </div>
 
+        {confirmQualify && selectedTeamIds.length === 0 ? (
+          <div
+            role="alert"
+            className="mt-3 rounded border border-[#C43D32] bg-[#C43D32]/20 px-3.5 py-2.5 text-xs font-semibold text-[#EBD3AF]"
+          >
+            Warning: 0 teams selected. Confirming will clear Round{' '}
+            {qualifySource === 'r1' ? 2 : 3} qualification for all teams!
+          </div>
+        ) : null}
+
         {tieBoundaryInfo ? (
           <div
             role="status"
-            className="mt-3 rounded border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950"
+            className="mt-3 rounded border border-[#C6A269] bg-[#C6A269]/15 px-3.5 py-2.5 text-xs font-medium text-[#EBD3AF]"
           >
+            <span className="font-bold text-[#C6A269]">Tie Notice: </span>
             {tieBoundaryInfo}
           </div>
         ) : null}
@@ -897,29 +1023,32 @@ export function EventTab({
         {boardError ? (
           <div
             role="alert"
-            className="mt-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+            className="mt-3 rounded border border-[#C43D32] bg-[#C43D32]/15 px-3.5 py-2.5 text-xs text-[#EBD3AF]"
           >
             {boardError}
           </div>
         ) : null}
 
-        <div className="mt-4 overflow-x-auto border border-neutral-200">
+        <div className="mt-4 overflow-x-auto rounded border border-[#51463A]/70 bg-[#171511]">
           {qualifySource === 'r1' ? (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#51463A] bg-[#302B24] text-xs font-bold text-[#B8AA95]">
                 <tr>
-                  <th className="px-3 py-2">Qualify</th>
-                  <th className="px-3 py-2">Rank</th>
-                  <th className="px-3 py-2">Code</th>
-                  <th className="px-3 py-2">Team</th>
-                  <th className="px-3 py-2">Score</th>
-                  <th className="px-3 py-2">Submitted</th>
+                  <th className="px-3 py-2.5">Qualify</th>
+                  <th className="px-3 py-2.5">Rank</th>
+                  <th className="px-3 py-2.5">Code</th>
+                  <th className="px-3 py-2.5">Team</th>
+                  <th className="px-3 py-2.5 text-right">Score</th>
+                  <th className="px-3 py-2.5 text-right">Submitted</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200">
+              <tbody className="divide-y divide-[#51463A]/50">
                 {r1Rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-neutral-500">
+                    <td
+                      colSpan={6}
+                      className="px-3 py-8 text-center text-sm text-[#9C8F7D]"
+                    >
                       No Round 1 standings available yet.
                     </td>
                   </tr>
@@ -929,25 +1058,40 @@ export function EventTab({
                     return (
                       <tr
                         key={row.team_id}
-                        className={checked ? 'bg-emerald-50/40' : 'bg-white'}
+                        className={
+                          checked ? 'bg-[#43866A]/15' : 'hover:bg-[#24211C]/70'
+                        }
                       >
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-2.5">
                           <input
                             type="checkbox"
                             aria-label={`Select ${row.code} for Round 2`}
                             checked={checked}
                             onChange={() => toggleTeamSelection(row.team_id)}
+                            className="h-4 w-4 accent-[#C6A269]"
                           />
                         </td>
-                        <td className="px-3 py-2 font-mono font-semibold">
+                        <td
+                          className={`px-3 py-2.5 font-mono font-bold tabular-nums ${
+                            row.rank === 1
+                              ? 'text-[#C6A269]'
+                              : row.rank <= 3
+                                ? 'text-[#EBD3AF]'
+                                : 'text-[#B8AA95]'
+                          }`}
+                        >
                           #{row.rank}
                         </td>
-                        <td className="px-3 py-2 font-mono font-semibold">
+                        <td className="px-3 py-2.5 font-mono font-bold text-[#C6A269]">
                           {row.code}
                         </td>
-                        <td className="px-3 py-2 text-neutral-900">{row.name}</td>
-                        <td className="px-3 py-2 font-mono">{row.score}</td>
-                        <td className="px-3 py-2 font-mono text-neutral-600">
+                        <td className="px-3 py-2.5 font-medium text-[#EBD3AF]">
+                          {row.name}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-[#EBD3AF]">
+                          {row.score}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[#B8AA95]">
                           {formatTimestamp(row.submitted_at)}
                         </td>
                       </tr>
@@ -957,23 +1101,26 @@ export function EventTab({
               </tbody>
             </table>
           ) : qualifySource === 'r2' ? (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#51463A] bg-[#302B24] text-xs font-bold text-[#B8AA95]">
                 <tr>
-                  <th className="px-3 py-2">Qualify</th>
-                  <th className="px-3 py-2">Rank</th>
-                  <th className="px-3 py-2">Code</th>
-                  <th className="px-3 py-2">Team</th>
-                  <th className="px-3 py-2">Theme</th>
-                  <th className="px-3 py-2">Avg Total</th>
-                  <th className="px-3 py-2">Avg Integration</th>
-                  <th className="px-3 py-2">Judges</th>
+                  <th className="px-3 py-2.5">Qualify</th>
+                  <th className="px-3 py-2.5">Rank</th>
+                  <th className="px-3 py-2.5">Code</th>
+                  <th className="px-3 py-2.5">Team</th>
+                  <th className="px-3 py-2.5">Theme</th>
+                  <th className="px-3 py-2.5 text-right">Avg Total</th>
+                  <th className="px-3 py-2.5 text-right">Avg Integration</th>
+                  <th className="px-3 py-2.5 text-right">Judges</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200">
+              <tbody className="divide-y divide-[#51463A]/50">
                 {r2Rows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-6 text-center text-neutral-500">
+                    <td
+                      colSpan={8}
+                      className="px-3 py-8 text-center text-sm text-[#9C8F7D]"
+                    >
                       No Round 2 standings available yet.
                     </td>
                   </tr>
@@ -983,33 +1130,48 @@ export function EventTab({
                     return (
                       <tr
                         key={row.team_id}
-                        className={checked ? 'bg-emerald-50/40' : 'bg-white'}
+                        className={
+                          checked ? 'bg-[#43866A]/15' : 'hover:bg-[#24211C]/70'
+                        }
                       >
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-2.5">
                           <input
                             type="checkbox"
                             aria-label={`Select ${row.code} for Round 3`}
                             checked={checked}
                             onChange={() => toggleTeamSelection(row.team_id)}
+                            className="h-4 w-4 accent-[#C6A269]"
                           />
                         </td>
-                        <td className="px-3 py-2 font-mono font-semibold">
+                        <td
+                          className={`px-3 py-2.5 font-mono font-bold tabular-nums ${
+                            row.rank === 1
+                              ? 'text-[#C6A269]'
+                              : row.rank <= 3
+                                ? 'text-[#EBD3AF]'
+                                : 'text-[#B8AA95]'
+                          }`}
+                        >
                           #{row.rank}
                         </td>
-                        <td className="px-3 py-2 font-mono font-semibold">
+                        <td className="px-3 py-2.5 font-mono font-bold text-[#C6A269]">
                           {row.code}
                         </td>
-                        <td className="px-3 py-2 text-neutral-900">{row.name}</td>
-                        <td className="px-3 py-2 text-neutral-700">
+                        <td className="px-3 py-2.5 font-medium text-[#EBD3AF]">
+                          {row.name}
+                        </td>
+                        <td className="px-3 py-2.5 text-xs text-[#B8AA95]">
                           {row.theme ?? '—'}
                         </td>
-                        <td className="px-3 py-2 font-mono">
+                        <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-[#EBD3AF]">
                           {row.avg_total ?? 'Unscored'}
                         </td>
-                        <td className="px-3 py-2 font-mono">
+                        <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[#B8AA95]">
                           {row.avg_integration ?? '—'}
                         </td>
-                        <td className="px-3 py-2 font-mono">{row.judges}</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[#B8AA95]">
+                          {row.judges}
+                        </td>
                       </tr>
                     );
                   })
@@ -1017,37 +1179,56 @@ export function EventTab({
               </tbody>
             </table>
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-wider text-neutral-600">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#51463A] bg-[#302B24] text-xs font-bold text-[#B8AA95]">
                 <tr>
-                  <th className="px-3 py-2">Rank</th>
-                  <th className="px-3 py-2">Code</th>
-                  <th className="px-3 py-2">Team</th>
-                  <th className="px-3 py-2">Points</th>
-                  <th className="px-3 py-2">Solves</th>
-                  <th className="px-3 py-2">Credits Left</th>
+                  <th className="px-3 py-2.5">Rank</th>
+                  <th className="px-3 py-2.5">Code</th>
+                  <th className="px-3 py-2.5">Team</th>
+                  <th className="px-3 py-2.5 text-right">Points</th>
+                  <th className="px-3 py-2.5 text-right">Solves</th>
+                  <th className="px-3 py-2.5 text-right">Credits Left</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200">
+              <tbody className="divide-y divide-[#51463A]/50">
                 {r3Rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-neutral-500">
+                    <td
+                      colSpan={6}
+                      className="px-3 py-8 text-center text-sm text-[#9C8F7D]"
+                    >
                       No Round 3 standings available yet.
                     </td>
                   </tr>
                 ) : (
                   r3Rows.map((row) => (
-                    <tr key={row.team_id} className="bg-white">
-                      <td className="px-3 py-2 font-mono font-semibold">
+                    <tr key={row.team_id} className="hover:bg-[#24211C]/70">
+                      <td
+                        className={`px-3 py-2.5 font-mono font-bold tabular-nums ${
+                          row.rank === 1
+                            ? 'text-[#C6A269]'
+                            : row.rank <= 3
+                              ? 'text-[#EBD3AF]'
+                              : 'text-[#B8AA95]'
+                        }`}
+                      >
                         #{row.rank}
                       </td>
-                      <td className="px-3 py-2 font-mono font-semibold">
+                      <td className="px-3 py-2.5 font-mono font-bold text-[#C6A269]">
                         {row.code}
                       </td>
-                      <td className="px-3 py-2 text-neutral-900">{row.name}</td>
-                      <td className="px-3 py-2 font-mono">{row.points}</td>
-                      <td className="px-3 py-2 font-mono">{row.solves}</td>
-                      <td className="px-3 py-2 font-mono">{row.credits_left}</td>
+                      <td className="px-3 py-2.5 font-medium text-[#EBD3AF]">
+                        {row.name}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-[#EBD3AF]">
+                        {row.points}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[#B8AA95]">
+                        {row.solves}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[#C6A269]">
+                        {row.credits_left}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -1057,45 +1238,73 @@ export function EventTab({
         </div>
       </section>
 
-      {/* Round Management Navigation */}
-      <section className="border border-neutral-300 bg-white p-5">
-        <h2 className="border-b border-neutral-200 pb-3 text-sm font-bold uppercase tracking-wider text-neutral-950">
-          Round Management Modules
-        </h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Link
-            href="/admin/r1"
-            className="block rounded border border-neutral-300 bg-neutral-50 p-4 hover:border-neutral-950 hover:bg-white"
-          >
-            <p className="text-xs font-bold uppercase tracking-wider text-neutral-950">
-              Round 1 Console →
-            </p>
-            <p className="mt-1 text-xs text-neutral-600">
-              Question bank, decoys, grid generation, and print sheets (M3).
-            </p>
-          </Link>
-          <Link
-            href="/admin/r2"
-            className="block rounded border border-neutral-300 bg-neutral-50 p-4 hover:border-neutral-950 hover:bg-white"
-          >
-            <p className="text-xs font-bold uppercase tracking-wider text-neutral-950">
-              Round 2 Console →
-            </p>
-            <p className="mt-1 text-xs text-neutral-600">
-              Themes, drops schedule, judge assignments, and offline records (M4).
-            </p>
-          </Link>
-          <Link
-            href="/admin/r3"
-            className="block rounded border border-neutral-300 bg-neutral-50 p-4 hover:border-neutral-950 hover:bg-white"
-          >
-            <p className="text-xs font-bold uppercase tracking-wider text-neutral-950">
-              Round 3 Console →
-            </p>
-            <p className="mt-1 text-xs text-neutral-600">
-              Auction lots, credit settings, and bid/solve controls (M5).
-            </p>
-          </Link>
+      {/* BELOW THE FOLD: Freeze Controls (Compact Strip) */}
+      <section className="rounded border border-[#51463A]/80 bg-[#24211C] p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#51463A]/60 pb-3">
+          <h2 className="text-base font-bold text-[#EBD3AF]">
+            Freeze Controls
+          </h2>
+          <span className="text-xs text-[#B8AA95]">
+            Freezing blocks submissions, claims, or scoring for that round (two-click confirmation).
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          {freezeStates.map(({ round, frozen }) => (
+            <div
+              key={round}
+              className="flex items-center justify-between gap-3 border-b border-[#51463A]/40 pb-3 md:border-b-0 md:border-r md:pr-4 md:pb-0 last:border-0 last:pr-0"
+            >
+              <div>
+                <p className="text-sm font-bold text-[#EBD3AF]">
+                  {ROUND_LABELS[round].full}
+                </p>
+                <p
+                  className={`text-xs font-semibold ${
+                    frozen ? 'text-[#C43D32]' : 'text-[#43866A]'
+                  }`}
+                >
+                  {frozen ? 'Frozen (Locked)' : 'Writable'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {!frozen && confirmFreezeRound === round ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleFreezeToggle(round, frozen)}
+                      disabled={busyKey !== null}
+                      className="min-h-[36px] rounded border border-[#C43D32] bg-[#C43D32] px-2.5 py-1 text-xs font-bold text-[#EBD3AF] hover:bg-[#A63128] disabled:opacity-50"
+                    >
+                      Confirm Freeze
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmFreezeRound(null)}
+                      disabled={busyKey !== null}
+                      className="min-h-[36px] rounded border border-[#51463A] bg-[#171511] px-2 py-1 text-xs text-[#B8AA95] hover:text-[#EBD3AF]"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleFreezeToggle(round, frozen)}
+                    disabled={busyKey !== null}
+                    className={`min-h-[36px] rounded border px-3 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
+                      frozen
+                        ? 'border-[#C6A269] bg-[#171511] text-[#C6A269] hover:bg-[#C6A269] hover:text-[#171511]'
+                        : 'border-[#C43D32]/70 bg-[#171511] text-[#C43D32] hover:bg-[#C43D32]/15'
+                    }`}
+                  >
+                    {frozen ? 'Unfreeze' : 'Freeze'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
     </div>

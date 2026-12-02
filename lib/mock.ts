@@ -1,4 +1,5 @@
 import type {
+  BoardKind,
   DisplayState,
   EventStateRow,
   ProfileRow,
@@ -67,6 +68,14 @@ export const MOCK_PROFILES: Record<Role, ProfileRow> = {
   },
 };
 
+export const MOCK_STAFF_LIST: ProfileRow[] = [
+  MOCK_PROFILES.admin,
+  MOCK_PROFILES.validator,
+  MOCK_PROFILES.judge,
+  MOCK_PROFILES.auctioneer,
+  MOCK_PROFILES.display,
+];
+
 export const MOCK_TEAMS: TeamRow[] = [
   {
     id: 3,
@@ -118,22 +127,86 @@ export const MOCK_EVENT_STATE: EventStateRow = {
   updated_at: nowIso(),
 };
 
+// Mutable in-memory dev fixture state (used only when NEXT_PUBLIC_USE_MOCKS=true in development).
+const devEventState: EventStateRow = { ...MOCK_EVENT_STATE };
+const devTeams: TeamRow[] = MOCK_TEAMS.map((t) => ({ ...t }));
+
+export function getMockEventState(): EventStateRow {
+  return { ...devEventState };
+}
+
+export function getMockTeams(): TeamRow[] {
+  return devTeams.map((t) => ({ ...t }));
+}
+
 export function getMockDisplayState(): DisplayState {
+  const board = devEventState.board;
+  let leaderboard: DisplayState['leaderboard'] = null;
+
+  if (board === 'r1') {
+    leaderboard = {
+      board: 'r1',
+      qualify_n: devEventState.r1_qualify_n,
+      rows: MOCK_R1_LEADERBOARD.map((r) => {
+        const team = devTeams.find((t) => t.id === r.team_id);
+        return {
+          rank: r.rank,
+          code: r.code,
+          name: r.name,
+          score: r.score,
+          submitted_at: r.submitted_at,
+          qualified: (team?.round_reached ?? 1) >= 2,
+        };
+      }),
+    };
+  } else if (board === 'r2') {
+    leaderboard = {
+      board: 'r2',
+      qualify_n: devEventState.r2_qualify_n,
+      rows: MOCK_R2_LEADERBOARD.map((r) => {
+        const team = devTeams.find((t) => t.id === r.team_id);
+        return {
+          rank: r.rank,
+          code: r.code,
+          name: r.name,
+          theme: r.theme,
+          avg_total: r.avg_total,
+          avg_integration: r.avg_integration,
+          judges: r.judges,
+          qualified: (team?.round_reached ?? 1) >= 3,
+        };
+      }),
+    };
+  } else if (board === 'r3') {
+    leaderboard = {
+      board: 'r3',
+      qualify_n: null,
+      rows: MOCK_R3_LEADERBOARD.map((r) => ({
+        rank: r.rank,
+        code: r.code,
+        name: r.name,
+        points: r.points,
+        solves: r.solves,
+        credits_left: r.credits_left,
+      })),
+    };
+  }
+
   return {
     server_now: nowIso(),
     event: {
-      round: 2,
-      paused_at: null,
-      r1_open: false,
-      r1_deadline: null,
-      r2_open: true,
-      r2_deadline: plusMinutesIso(42),
-      board: 'r2',
+      round: devEventState.round,
+      paused_at: devEventState.paused_at,
+      r1_open: devEventState.r1_open,
+      r1_deadline: devEventState.r1_deadline,
+      r2_open: devEventState.r2_open,
+      r2_deadline: devEventState.r2_deadline,
+      board: devEventState.board,
     },
     timer: {
-      label: 'Round 2 Build Window',
-      ends_at: plusMinutesIso(42),
-      paused_at: null,
+      label: devEventState.timer_label,
+      ends_at: devEventState.timer_ends_at,
+      paused_at: devEventState.paused_at,
     },
     drops: {
       latest: {
@@ -146,32 +219,7 @@ export function getMockDisplayState(): DisplayState {
       next_at: plusMinutesIso(12),
     },
     lot: null,
-    leaderboard: {
-      board: 'r2',
-      qualify_n: 15,
-      rows: [
-        {
-          rank: 1,
-          code: 'T03',
-          name: 'Stack Overflow',
-          theme: 'Civic Logistics',
-          avg_total: 46.5,
-          avg_integration: 19.0,
-          judges: 2,
-          qualified: true,
-        },
-        {
-          rank: 2,
-          code: 'T07',
-          name: 'Null Pointers',
-          theme: 'Campus Transit',
-          avg_total: 42.0,
-          avg_integration: 17.5,
-          judges: 2,
-          qualified: true,
-        },
-      ],
-    },
+    leaderboard,
   };
 }
 
@@ -185,16 +233,16 @@ export function getMockTeamState(): TeamState {
       round_reached: 2,
     },
     event: {
-      round: 2,
-      paused_at: null,
-      r2_open: true,
-      r2_deadline: plusMinutesIso(42),
-      r2_frozen: false,
+      round: devEventState.round,
+      paused_at: devEventState.paused_at,
+      r2_open: devEventState.r2_open,
+      r2_deadline: devEventState.r2_deadline,
+      r2_frozen: devEventState.r2_frozen,
     },
     timer: {
-      label: 'Round 2 Build Window',
-      ends_at: plusMinutesIso(42),
-      paused_at: null,
+      label: devEventState.timer_label,
+      ends_at: devEventState.timer_ends_at,
+      paused_at: devEventState.paused_at,
     },
     r2: {
       qualified: true,
@@ -207,7 +255,8 @@ export function getMockTeamState(): TeamState {
         {
           id: 2,
           title: 'Civic Logistics',
-          description: 'Dispatch and inventory reconciliation under intermittent links.',
+          description:
+            'Dispatch and inventory reconciliation under intermittent links.',
         },
       ],
       drops: [
@@ -238,11 +287,14 @@ export function getMockTeamState(): TeamState {
   };
 }
 
-export const MOCK_R1_GRID: R1GridCell[] = Array.from({ length: 15 }, (_, idx) => ({
-  idx,
-  value: `VAL-${String(idx + 1).padStart(2, '0')}`,
-  claimed_question: idx < 3 ? idx + 1 : null,
-}));
+export const MOCK_R1_GRID: R1GridCell[] = Array.from(
+  { length: 15 },
+  (_, idx) => ({
+    idx,
+    value: `VAL-${String(idx + 1).padStart(2, '0')}`,
+    claimed_question: idx < 3 ? idx + 1 : null,
+  }),
+);
 
 export const MOCK_R1_LEADERBOARD: R1LeaderboardRow[] = [
   {
@@ -257,6 +309,14 @@ export const MOCK_R1_LEADERBOARD: R1LeaderboardRow[] = [
     team_id: 7,
     code: 'T07',
     name: 'Null Pointers',
+    score: 6,
+    submitted_at: minusMinutesIso(91),
+    rank: 2,
+  },
+  {
+    team_id: 12,
+    code: 'T12',
+    name: 'Binary Searchers',
     score: 6,
     submitted_at: minusMinutesIso(91),
     rank: 2,
@@ -300,6 +360,13 @@ export const MOCK_R3_LEADERBOARD: R3LeaderboardRow[] = [
   },
 ];
 
+function shiftIso(iso: string | null, deltaMs: number, pivotMs: number): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms) || ms <= pivotMs) return iso;
+  return new Date(ms + deltaMs).toISOString();
+}
+
 export function mockRpc<T = unknown>(
   rpcName: string,
   args?: Record<string, unknown>,
@@ -320,26 +387,134 @@ export function mockRpc<T = unknown>(
     case 'r1_leaderboard':
       return MOCK_R1_LEADERBOARD as T;
     case 'r2_leaderboard':
-      return MOCK_R2_LEADERBOARD as T;
+      return MOCK_R2_LEADERBOARD.filter((r) => {
+        const team = devTeams.find((t) => t.id === r.team_id);
+        return (team?.round_reached ?? 1) >= 2;
+      }) as T;
     case 'r3_leaderboard':
-      return MOCK_R3_LEADERBOARD as T;
+      return MOCK_R3_LEADERBOARD.filter((r) => {
+        const team = devTeams.find((t) => t.id === r.team_id);
+        return (team?.round_reached ?? 1) >= 3;
+      }) as T;
     case 'timer_start': {
       const secs = typeof args?.p_seconds === 'number' ? args.p_seconds : 0;
-      return (secs > 0 ? new Date(Date.now() + secs * 1000).toISOString() : null) as T;
+      const label =
+        typeof args?.p_label === 'string' && args.p_label.trim()
+          ? args.p_label.trim()
+          : null;
+      if (secs <= 0) {
+        devEventState.timer_label = null;
+        devEventState.timer_ends_at = null;
+        devEventState.updated_at = nowIso();
+        return null as T;
+      }
+      const baseMs = devEventState.paused_at
+        ? Date.parse(devEventState.paused_at)
+        : Date.now();
+      const endsAt = new Date(baseMs + secs * 1000).toISOString();
+      devEventState.timer_label = label;
+      devEventState.timer_ends_at = endsAt;
+      devEventState.updated_at = nowIso();
+      return endsAt as T;
     }
-    case 'event_pause':
-      return nowIso() as T;
-    case 'event_resume':
-      return 30 as T;
-    case 'set_checked_in':
-      return Boolean(args?.p_value) as T;
-    case 'set_qualified':
-      return (Array.isArray(args?.p_team_ids) ? args.p_team_ids.length : 0) as T;
-    case 'round_open':
-    case 'round_close':
-    case 'set_board':
-    case 'set_frozen':
+    case 'event_pause': {
+      if (devEventState.paused_at) {
+        throw new Error('The event is already paused');
+      }
+      const pausedAt = nowIso();
+      devEventState.paused_at = pausedAt;
+      devEventState.updated_at = pausedAt;
+      return pausedAt as T;
+    }
+    case 'event_resume': {
+      if (!devEventState.paused_at) {
+        throw new Error('The event is not paused');
+      }
+      const pivotMs = Date.parse(devEventState.paused_at);
+      const deltaMs = Math.max(0, Date.now() - pivotMs);
+      devEventState.timer_ends_at = shiftIso(
+        devEventState.timer_ends_at,
+        deltaMs,
+        pivotMs,
+      );
+      devEventState.r1_deadline = shiftIso(
+        devEventState.r1_deadline,
+        deltaMs,
+        pivotMs,
+      );
+      devEventState.r2_deadline = shiftIso(
+        devEventState.r2_deadline,
+        deltaMs,
+        pivotMs,
+      );
+      devEventState.paused_at = null;
+      devEventState.updated_at = nowIso();
+      return Math.floor(deltaMs / 1000) as T;
+    }
+    case 'round_open': {
+      const round = Number(args?.p_round) as 1 | 2 | 3;
+      const mins =
+        typeof args?.p_minutes === 'number' && args.p_minutes > 0
+          ? args.p_minutes
+          : null;
+      const baseMs = devEventState.paused_at
+        ? Date.parse(devEventState.paused_at)
+        : Date.now();
+      const deadline = mins ? new Date(baseMs + mins * 60_000).toISOString() : null;
+      devEventState.round = round;
+      if (round === 1) {
+        devEventState.r1_open = true;
+        devEventState.r1_deadline = deadline;
+      } else if (round === 2) {
+        devEventState.r2_open = true;
+        devEventState.r2_deadline = deadline;
+      }
+      devEventState.updated_at = nowIso();
       return null as T;
+    }
+    case 'round_close': {
+      const round = Number(args?.p_round);
+      if (round === 1) devEventState.r1_open = false;
+      if (round === 2) devEventState.r2_open = false;
+      devEventState.updated_at = nowIso();
+      return null as T;
+    }
+    case 'set_board': {
+      devEventState.board = (args?.p_board as BoardKind | null) ?? null;
+      devEventState.updated_at = nowIso();
+      return null as T;
+    }
+    case 'set_frozen': {
+      const round = Number(args?.p_round);
+      const frozen = Boolean(args?.p_frozen);
+      if (round === 1) devEventState.r1_frozen = frozen;
+      if (round === 2) devEventState.r2_frozen = frozen;
+      if (round === 3) devEventState.r3_frozen = frozen;
+      devEventState.updated_at = nowIso();
+      return null as T;
+    }
+    case 'set_checked_in': {
+      const teamId = Number(args?.p_team);
+      const value = Boolean(args?.p_value);
+      const team = devTeams.find((t) => t.id === teamId);
+      if (!team) throw new Error('Team not found');
+      team.checked_in = value;
+      return value as T;
+    }
+    case 'set_qualified': {
+      const round = Number(args?.p_round) as 2 | 3;
+      const ids = Array.isArray(args?.p_team_ids)
+        ? args.p_team_ids.map(Number)
+        : [];
+      for (const team of devTeams) {
+        if (ids.includes(team.id) && team.round_reached < round) {
+          team.round_reached = round;
+        } else if (!ids.includes(team.id) && team.round_reached >= round) {
+          team.round_reached = (round - 1) as 1 | 2;
+        }
+      }
+      return devTeams.filter((t) => t.round_reached >= round).length as T;
+    }
     default:
       throw new Error(`No development mock defined for RPC "${rpcName}"`);
   }

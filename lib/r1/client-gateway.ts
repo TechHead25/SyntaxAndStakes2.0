@@ -1,14 +1,20 @@
 import { isDevMockEnabled } from '@/lib/mock';
 import { createClient } from '@/lib/supabase/client';
 import { createSupabaseDecoyService } from './decoys.service';
+import { createSupabaseGridGenerationService } from './grid-generation.service';
 import { createMockR1Services } from './mock-r1.service';
 import { createSupabaseQuestionBankService } from './question-bank.service';
-import type { DecoyService, QuestionBankService } from './types';
+import type {
+  DecoyService,
+  GridGenerationService,
+  QuestionBankService,
+} from './types';
 
 export interface R1AdminGateway {
   mode: 'supabase' | 'mock';
   questions: QuestionBankService;
   decoys: DecoyService;
+  grids: GridGenerationService;
 }
 
 let cachedGateway: R1AdminGateway | null = null;
@@ -29,6 +35,7 @@ export function getR1AdminGateway(): R1AdminGateway {
       mode: 'mock',
       questions: mocks.questions,
       decoys: mocks.decoys,
+      grids: mocks.grids,
     };
     return cachedGateway;
   }
@@ -38,6 +45,7 @@ export function getR1AdminGateway(): R1AdminGateway {
     mode: 'supabase',
     questions: createSupabaseQuestionBankService(supabase),
     decoys: createSupabaseDecoyService(supabase),
+    grids: createSupabaseGridGenerationService(supabase),
   };
   return cachedGateway;
 }

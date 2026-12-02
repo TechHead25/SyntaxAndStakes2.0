@@ -145,10 +145,22 @@ export function createSupabaseDecoyService(
     }
   }
 
+  async function deleteAllDecoys(): Promise<void> {
+    const { error } = await supabase
+      .from('r1_decoys')
+      .delete()
+      .not('id', 'is', null);
+
+    if (error) {
+      throw new Error(formatSupabaseError(error));
+    }
+  }
+
   return {
     listDecoys,
     addDecoys,
     updateDecoy,
     deleteDecoy,
+    deleteAllDecoys,
   };
 }

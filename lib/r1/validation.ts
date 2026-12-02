@@ -1,6 +1,9 @@
 import {
   DIFFICULTIES,
+  CELLS_PER_GRID,
   MIN_DECOYS_FOR_GRIDS,
+  MIN_QUESTIONS_FOR_GRIDS,
+  type GridPreviewCell,
   type DecoyAnswerCollision,
   type DecoyEntry,
   type DecoyParseLine,
@@ -122,6 +125,112 @@ export function getInvalidAnswerQuestions(
   entries: readonly QuestionBankEntry[],
 ): QuestionBankEntry[] {
   return entries.filter((entry) => parseStrictInteger(entry.answer) === null);
+}
+
+export interface GridReadinessStatus {
+  questionCount: number;
+  answeredQuestionCount: number;
+  uniqueAnswerCount: number;
+  decoyCount: number;
+  uniqueDecoyCount: number;
+  duplicateAnswers: DuplicateAnswerGroup[];
+  duplicateDecoys: DuplicateDecoyGroup[];
+  answerDecoyCollisions: DecoyAnswerCollision[];
+  invalidAnswerCount: number;
+  invalidDecoyCount: number;
+  errors: string[];
+  ready: boolean;
+}
+
+export function getGridReadinessStatus(
+  questions: readonly QuestionBankEntry[],
+  decoys: readonly DecoyEntry[],
+): GridReadinessStatus {
+  const answeredQuestions = questions.filter((question) => question.answer.trim());
+  const uniqueAnswers = new Set(
+    answeredQuestions.map((question) =>
+      normalizeNumericValue(question.answer),
+    ),
+  );
+  const uniqueDecoys = new Set(
+    decoys
+      .map((decoy) => decoy.value.trim())
+      .filter(Boolean)
+      .map(normalizeNumericValue),
+  );
+  const duplicateAnswers = getDuplicateAnswerGroups(questions);
+  const duplicateDecoys = getDuplicateDecoyGroups(decoys);
+  const answerDecoyCollisions = getDecoyAnswerCollisions(decoys, questions);
+  const invalidAnswerCount = getInvalidAnswerQuestions(questions).length;
+  const invalidDecoyCount = getInvalidDecoys(decoys).length;
+  const errors: string[] = [];
+
+  if (questions.length < MIN_QUESTIONS_FOR_GRIDS) {
+    errors.push(
+      `Add at least ${MIN_QUESTIONS_FOR_GRIDS} questions; ${questions.length} currently exist.`,
+    );
+  }
+  const missingAnswers = questions.length - answeredQuestions.length;
+  if (missingAnswers > 0) {
+    errors.push(
+      `${missingAnswers} question${missingAnswers === 1 ? ' is' : 's are'} missing a correct answer.`,
+    );
+  }
+  if (duplicateAnswers.length > 0) {
+    errors.push('Correct answers must be unique; resolve the duplicate answer warnings.');
+  }
+  if (invalidAnswerCount > 0) {
+    errors.push(
+      `${invalidAnswerCount} correct answer${invalidAnswerCount === 1 ? ' is' : 's are'} not a valid integer.`,
+    );
+  }
+  if (decoys.length < MIN_DECOYS_FOR_GRIDS) {
+    errors.push(
+      `Add at least ${MIN_DECOYS_FOR_GRIDS} decoys; ${decoys.length} currently exist.`,
+    );
+  }
+  if (uniqueDecoys.size < MIN_DECOYS_FOR_GRIDS) {
+    errors.push(
+      `At least ${MIN_DECOYS_FOR_GRIDS} unique decoys are required; ${uniqueDecoys.size} currently qualify.`,
+    );
+  }
+  if (duplicateDecoys.length > 0) {
+    errors.push('Decoys must be unique; resolve the duplicate decoy warnings.');
+  }
+  if (answerDecoyCollisions.length > 0) {
+    errors.push('No decoy may match a correct answer; resolve the collision warnings.');
+  }
+  if (invalidDecoyCount > 0) {
+    errors.push(
+      `${invalidDecoyCount} decoy${invalidDecoyCount === 1 ? ' is' : 's are'} not a valid integer.`,
+    );
+  }
+
+  return {
+    questionCount: questions.length,
+    answeredQuestionCount: answeredQuestions.length,
+    uniqueAnswerCount: uniqueAnswers.size,
+    decoyCount: decoys.length,
+    uniqueDecoyCount: uniqueDecoys.size,
+    duplicateAnswers,
+    duplicateDecoys,
+    answerDecoyCollisions,
+    invalidAnswerCount,
+    invalidDecoyCount,
+    errors,
+    ready: errors.length === 0,
+  };
+}
+
+export function validateGridPreview(cells: readonly GridPreviewCell[]): void {
+  if (
+    cells.length !== CELLS_PER_GRID ||
+    cells.some((cell, index) => cell.idx !== index)
+  ) {
+    throw new Error(
+      `Expected a ${CELLS_PER_GRID}-cell grid ordered from cell 1 to ${CELLS_PER_GRID}.`,
+    );
+  }
 }
 
 /**

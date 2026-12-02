@@ -5,11 +5,10 @@ import { useToast } from '@/components/Toast';
 import { getR1AdminGateway, type R1AdminGateway } from '@/lib/r1/client-gateway';
 import type { DecoyEntry, QuestionBankEntry } from '@/lib/r1/types';
 import { DecoyManagerPanel } from './DecoyManagerPanel';
+import { GridGenerationPanel } from './GridGenerationPanel';
 import { QuestionBankPanel } from './QuestionBankPanel';
 
-type ActiveTab = 'questions' | 'decoys';
-
-const UPCOMING_TABS = ['Generate Grids', 'Print Grids', 'Leaderboard'] as const;
+type ActiveTab = 'questions' | 'decoys' | 'grids';
 
 interface Round1AdminWorkspaceProps {
   gateway?: R1AdminGateway;
@@ -138,6 +137,19 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
     }
   }
 
+  async function handleDeleteAllQuestions() {
+    try {
+      await activeGateway.questions.deleteAllQuestions();
+      setQuestions([]);
+      toast.success('All questions and answer-key entries deleted.');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to delete all questions.';
+      toast.error(msg);
+      throw err;
+    }
+  }
+
   async function handleAddDecoys(values: string[]) {
     try {
       const added = await activeGateway.decoys.addDecoys(values);
@@ -173,6 +185,19 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Failed to delete decoy.';
+      toast.error(msg);
+      throw err;
+    }
+  }
+
+  async function handleDeleteAllDecoys() {
+    try {
+      await activeGateway.decoys.deleteAllDecoys();
+      setDecoys([]);
+      toast.success('All decoys deleted.');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to delete all decoys.';
       toast.error(msg);
       throw err;
     }
@@ -245,7 +270,21 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
           Decoys ({decoys.length})
         </button>
 
-        {UPCOMING_TABS.map((label) => (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'grids'}
+          onClick={() => setActiveTab('grids')}
+          className={`rounded px-3.5 py-2 text-sm font-semibold transition-colors ${
+            activeTab === 'grids'
+              ? 'bg-neutral-900 text-white'
+              : 'border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+          }`}
+        >
+          Generate Grids
+        </button>
+
+        {(['Print Grids', 'Leaderboard'] as const).map((label) => (
           <span
             key={label}
             title="Upcoming stage"
@@ -274,8 +313,9 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
           onUpdate={handleUpdateQuestion}
           onBulkImport={handleBulkImportQuestions}
           onDelete={handleDeleteQuestion}
+          onDeleteAll={handleDeleteAllQuestions}
         />
-      ) : (
+      ) : activeTab === 'decoys' ? (
         <DecoyManagerPanel
           decoys={decoys}
           questions={questions}
@@ -283,6 +323,14 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
           onAddDecoys={handleAddDecoys}
           onUpdateDecoy={handleUpdateDecoy}
           onDeleteDecoy={handleDeleteDecoy}
+          onDeleteAllDecoys={handleDeleteAllDecoys}
+        />
+      ) : (
+        <GridGenerationPanel
+          gateway={activeGateway}
+          questions={questions}
+          decoys={decoys}
+          loadingBanks={loading}
         />
       )}
     </main>

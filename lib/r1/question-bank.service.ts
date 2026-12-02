@@ -25,10 +25,13 @@ interface AnswerKeyRow {
 
 function formatSupabaseError(
   error: { code?: string; message: string },
-  context?: { id?: number },
+  context?: { id?: number; all?: boolean },
 ): string {
   if (error.code === '23505' && context?.id !== undefined) {
     return `Question #${context.id} already exists.`;
+  }
+  if (error.code === '23503' && context?.all) {
+    return 'Cannot delete all questions because generated grids or claims still reference them.';
   }
   if (error.code === '23503' && context?.id !== undefined) {
     return `Cannot delete Question #${context.id} because it is already referenced by generated grids or claims.`;
@@ -270,11 +273,23 @@ export function createSupabaseQuestionBankService(
     }
   }
 
+  async function deleteAllQuestions(): Promise<void> {
+    const { error } = await supabase
+      .from('r1_questions')
+      .delete()
+      .not('id', 'is', null);
+
+    if (error) {
+      throw new Error(formatSupabaseError(error, { all: true }));
+    }
+  }
+
   return {
     listQuestions,
     createQuestion,
     updateQuestion,
     bulkUpsertQuestions,
     deleteQuestion,
+    deleteAllQuestions,
   };
 }

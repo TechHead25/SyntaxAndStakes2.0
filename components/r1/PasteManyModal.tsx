@@ -92,17 +92,57 @@ export function PasteManyModal({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-6">
           <div>
-            <label
-              htmlFor="paste-many-textarea"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-neutral-600"
-            >
-              Tab-Separated Input
-            </label>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <label
+                htmlFor="paste-many-textarea"
+                className="text-xs font-semibold uppercase tracking-wide text-neutral-600"
+              >
+                Tab-Separated Input
+              </label>
+              <p
+                aria-label="Row format: number, question, difficulty, integer answer, separated by tabs"
+                className="text-xs text-neutral-600"
+              >
+                Format:{' '}
+                <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-neutral-800">
+                  number
+                </code>{' '}
+                <span aria-hidden="true">→</span>{' '}
+                <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-neutral-800">
+                  question
+                </code>{' '}
+                <span aria-hidden="true">→</span>{' '}
+                <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-neutral-800">
+                  easy | medium | hard
+                </code>{' '}
+                <span aria-hidden="true">→</span>{' '}
+                <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-neutral-800">
+                  integer answer
+                </code>
+              </p>
+            </div>
             <textarea
               id="paste-many-textarea"
               rows={7}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Tab' || e.shiftKey) return;
+                e.preventDefault();
+                const textarea = e.currentTarget;
+                const { selectionStart, selectionEnd, value } = textarea;
+                const nextValue =
+                  value.slice(0, selectionStart) +
+                  '\t' +
+                  value.slice(selectionEnd);
+                setRawText(nextValue);
+                requestAnimationFrame(() => {
+                  textarea.setSelectionRange(
+                    selectionStart + 1,
+                    selectionStart + 1,
+                  );
+                });
+              }}
               placeholder={
                 '1\tHow many bits are in a byte?\teasy\t8\n2\tWhich HTTP status code means Not Found?\tmedium\t404'
               }

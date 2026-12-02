@@ -22,6 +22,7 @@ interface DecoyManagerPanelProps {
   onAddDecoys: (values: string[]) => Promise<void>;
   onUpdateDecoy: (id: number, value: string) => Promise<void>;
   onDeleteDecoy: (id: number) => Promise<void>;
+  onDeleteAllDecoys: () => Promise<void>;
 }
 
 export function DecoyManagerPanel({
@@ -31,6 +32,7 @@ export function DecoyManagerPanel({
   onAddDecoys,
   onUpdateDecoy,
   onDeleteDecoy,
+  onDeleteAllDecoys,
 }: DecoyManagerPanelProps) {
   const [textareaValue, setTextareaValue] = useState('');
   const [submittingBatch, setSubmittingBatch] = useState(false);
@@ -43,6 +45,8 @@ export function DecoyManagerPanel({
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
+  const [deleteAllError, setDeleteAllError] = useState<string | null>(null);
 
   const parsedBatch = useMemo(
     () => parseDecoyLinesInput(textareaValue, decoys, questions),
@@ -155,6 +159,37 @@ export function DecoyManagerPanel({
       }
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function handleDeleteAll() {
+    if (
+      deletingAll ||
+      deletingId !== null ||
+      submittingBatch ||
+      savingEdit ||
+      decoys.length === 0
+    ) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Permanently delete all ${decoys.length} decoys? Existing generated grid values will remain unchanged.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingAll(true);
+    setDeleteAllError(null);
+    try {
+      await onDeleteAllDecoys();
+      setConfirmDeleteId(null);
+      setEditingId(null);
+    } catch (err) {
+      setDeleteAllError(
+        err instanceof Error ? err.message : 'Failed to delete all decoys.',
+      );
+    } finally {
+      setDeletingAll(false);
     }
   }
 
@@ -303,9 +338,31 @@ export function DecoyManagerPanel({
             setTextareaValue(e.target.value);
             if (batchError) setBatchError(null);
           }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Tab' || e.shiftKey) return;
+            e.preventDefault();
+            const textarea = e.currentTarget;
+            const { selectionStart, selectionEnd, value } = textarea;
+            const nextValue =
+              value.slice(0, selectionStart) +
+              '\t' +
+              value.slice(selectionEnd);
+            setTextareaValue(nextValue);
+            if (batchError) setBatchError(null);
+            requestAnimationFrame(() => {
+              textarea.setSelectionRange(
+                selectionStart + 1,
+                selectionStart + 1,
+              );
+            });
+          }}
           placeholder={'101\n-7\n256\n512'}
           className="w-full rounded border border-neutral-300 bg-neutral-50 p-3 font-mono text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
         />
+        <p className="mt-1 text-xs text-neutral-500">
+          Tab inserts a tab character; use Enter to separate decoys. Tabs
+          between digits make that line invalid.
+        </p>
 
         {parsedBatch.lines.length > 0 && (
           <div className="mt-3 space-y-2">
@@ -368,10 +425,36 @@ export function DecoyManagerPanel({
           <h3 className="text-sm font-semibold text-neutral-950">
             Saved Decoys ({decoys.length})
           </h3>
-          <span className="text-xs text-neutral-500">
-            Stored in <code className="font-mono">r1_decoys</code>
-          </span>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <span className="text-xs text-neutral-500">
+              Stored in <code className="font-mono">r1_decoys</code>
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleDeleteAll()}
+              disabled={
+                loading ||
+                deletingAll ||
+                deletingId !== null ||
+                submittingBatch ||
+                savingEdit ||
+                decoys.length === 0
+              }
+              className="rounded border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {deletingAll ? 'Deleting all…' : 'Delete all'}
+            </button>
+          </div>
         </div>
+
+        {deleteAllError && (
+          <p
+            role="alert"
+            className="border-b border-red-200 bg-red-50 px-5 py-3 text-sm text-red-900"
+          >
+            {deleteAllError}
+          </p>
+        )}
 
         {loading ? (
           <div className="p-8 text-center text-sm text-neutral-500">

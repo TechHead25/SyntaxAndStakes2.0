@@ -5,6 +5,9 @@ export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 export const TARGET_QUESTION_COUNT = 20;
 export const MIN_QUESTIONS_FOR_GRIDS = 7;
 export const MIN_DECOYS_FOR_GRIDS = 8;
+export const ANSWERS_PER_GRID = 7;
+export const DECOYS_PER_GRID = 8;
+export const CELLS_PER_GRID = ANSWERS_PER_GRID + DECOYS_PER_GRID;
 
 export interface QuestionBankEntry {
   id: number;
@@ -80,6 +83,7 @@ export interface QuestionBankService {
   updateQuestion(entry: QuestionBankEntry): Promise<QuestionBankEntry>;
   bulkUpsertQuestions(entries: QuestionBankEntry[]): Promise<QuestionBankEntry[]>;
   deleteQuestion(id: number): Promise<void>;
+  deleteAllQuestions(): Promise<void>;
 }
 
 export interface DecoyService {
@@ -87,4 +91,22 @@ export interface DecoyService {
   addDecoys(values: string[]): Promise<DecoyEntry[]>;
   updateDecoy(id: number, value: string): Promise<DecoyEntry>;
   deleteDecoy(id: number): Promise<void>;
+  deleteAllDecoys(): Promise<void>;
+}
+
+export interface GridPreviewTeam {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface GridPreviewCell {
+  idx: number;
+  value: string;
+}
+
+export interface GridGenerationService {
+  generateGrids(force: boolean): Promise<number>;
+  listPreviewTeams(): Promise<GridPreviewTeam[]>;
+  getGridForTeam(teamId: number): Promise<GridPreviewCell[]>;
 }

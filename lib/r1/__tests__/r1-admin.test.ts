@@ -281,6 +281,18 @@ test('Mock R1 services support Question Bank + Decoy CRUD and cross-collision ch
 
   await questions.deleteQuestion(1);
   assert.equal((await questions.listQuestions()).length, 0);
+
+  await questions.createQuestion({
+    id: 2,
+    body: 'Second question',
+    difficulty: 'easy',
+    answer: '7',
+  });
+  await questions.deleteAllQuestions();
+  assert.deepEqual(await questions.listQuestions(), []);
+
+  await decoys.deleteAllDecoys();
+  assert.deepEqual(await decoys.listDecoys(), []);
 });
 
 test('Supabase services target r1_questions, r1_answer_key, and r1_decoys and surface admin RLS errors', async () => {
@@ -295,6 +307,7 @@ test('Supabase services target r1_questions, r1_answer_key, and r1_decoys and su
   const decoysTable = new Map<number, { id: number; value: string }>();
   let nextDecoyId = 1;
   let forcePermissionError = false;
+  let forceQuestionReferenceError = false;
 
   const fakeSupabase = {
     from(table: string) {
@@ -324,6 +337,9 @@ test('Supabase services target r1_questions, r1_answer_key, and r1_decoys and su
           delete() {
             return {
               eq() {
+                return Promise.resolve({ error: err });
+              },
+              not() {
                 return Promise.resolve({ error: err });
               },
             };
@@ -380,6 +396,22 @@ test('Supabase services target r1_questions, r1_answer_key, and r1_decoys and su
               eq(_col: string, id: number) {
                 questionsTable.delete(id);
                 answersTable.delete(id);
+                return Promise.resolve({ error: null });
+              },
+              not(column: string, operator: string, value: null) {
+                if (column !== 'id' || operator !== 'is' || value !== null) {
+                  throw new Error('Unexpected question delete filter.');
+                }
+                if (forceQuestionReferenceError) {
+                  return Promise.resolve({
+                    error: {
+                      code: '23503',
+                      message: 'foreign key constraint violation',
+                    },
+                  });
+                }
+                questionsTable.clear();
+                answersTable.clear();
                 return Promise.resolve({ error: null });
               },
             };
@@ -462,6 +494,13 @@ test('Supabase services target r1_questions, r1_answer_key, and r1_decoys and su
                 decoysTable.delete(id);
                 return Promise.resolve({ error: null });
               },
+              not(column: string, operator: string, value: null) {
+                if (column !== 'id' || operator !== 'is' || value !== null) {
+                  throw new Error('Unexpected decoy delete filter.');
+                }
+                decoysTable.clear();
+                return Promise.resolve({ error: null });
+              },
             };
           },
         };
@@ -506,8 +545,28 @@ test('Supabase services target r1_questions, r1_answer_key, and r1_decoys and su
     ['44'],
   );
 
+  await questionService.deleteAllQuestions();
+  assert.deepEqual(await questionService.listQuestions(), []);
+  await decoyService.deleteAllDecoys();
+  assert.deepEqual(await decoyService.listDecoys(), []);
+
+  forceQuestionReferenceError = true;
+  await assert.rejects(
+    () => questionService.deleteAllQuestions(),
+    /Cannot delete all questions because generated grids or claims still reference them/,
+  );
+  forceQuestionReferenceError = false;
+
   // Admin-only RLS permission errors surface readable admin messages.
   forcePermissionError = true;
+  await assert.rejects(
+    () => questionService.deleteAllQuestions(),
+    /Permission denied\. Sign in as an admin/i,
+  );
+  await assert.rejects(
+    () => decoyService.deleteAllDecoys(),
+    /Permission denied\. Sign in as an admin/i,
+  );
   await assert.rejects(
     () => decoyService.listDecoys(),
     /Permission denied\. Sign in as an admin/i,

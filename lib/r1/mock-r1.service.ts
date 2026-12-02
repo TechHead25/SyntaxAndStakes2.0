@@ -1,6 +1,9 @@
 import type {
   DecoyEntry,
   DecoyService,
+  GridGenerationService,
+  GridPreviewCell,
+  GridPreviewTeam,
   QuestionBankEntry,
   QuestionBankService,
 } from './types';
@@ -9,6 +12,7 @@ import {
   normalizeNumericValue,
   parseStrictInteger,
   validateDecoyValue,
+  getGridReadinessStatus,
   validateQuestionEntry,
 } from './validation';
 
@@ -44,6 +48,19 @@ const DEFAULT_MOCK_DECOYS: DecoyEntry[] = [
   { id: 5, value: '-1' },
   { id: 6, value: '128' },
 ];
+
+const MOCK_PREVIEW_TEAMS: GridPreviewTeam[] = Array.from(
+  { length: 50 },
+  (_, index) => {
+    const teamNumber = index + 1;
+    const teamCode = String(teamNumber).padStart(2, '0');
+    return {
+      id: teamNumber,
+      code: `T${teamCode}`,
+      name: `Sample Team ${teamCode}`,
+    };
+  },
+);
 
 function readFromStorage<T>(
   key: string,
@@ -86,6 +103,7 @@ function writeToStorage<T>(
 export interface MockR1Services {
   questions: QuestionBankService;
   decoys: DecoyService;
+  grids: GridGenerationService;
 }
 
 /**
@@ -241,6 +259,10 @@ export function createMockR1Services(
         questionsMemory,
       );
     },
+
+    async deleteAllQuestions() {
+      writeToStorage(QUESTIONS_STORAGE_KEY, [], questionsMemory);
+    },
   };
 
   const decoys: DecoyService = {
@@ -319,7 +341,71 @@ export function createMockR1Services(
         decoysMemory,
       );
     },
+
+    async deleteAllDecoys() {
+      writeToStorage(DECOYS_STORAGE_KEY, [], decoysMemory);
+    },
   };
 
-  return { questions, decoys };
+  let mockGrids = new Map<number, GridPreviewCell[]>();
+  let generated = false;
+  const grids: GridGenerationService = {
+    async generateGrids() {
+      const questionList = getQuestions();
+      const decoyList = getDecoys();
+      const readiness = getGridReadinessStatus(questionList, decoyList);
+      if (!readiness.ready) {
+        throw new Error(readiness.errors.join(' '));
+      }
+
+      const shuffle = <T,>(items: readonly T[]): T[] => {
+        const shuffled = [...items];
+        for (let index = shuffled.length - 1; index > 0; index--) {
+          const swapIndex = Math.floor(Math.random() * (index + 1));
+          [shuffled[index], shuffled[swapIndex]] = [
+            shuffled[swapIndex],
+            shuffled[index],
+          ];
+        }
+        return shuffled;
+      };
+
+      mockGrids = new Map(
+        MOCK_PREVIEW_TEAMS.map((team) => {
+          const answerCells = shuffle(questionList)
+            .slice(0, 7)
+            .map((question) => ({ value: question.answer }));
+          const decoyCells = shuffle(decoyList)
+            .slice(0, 8)
+            .map((decoy) => ({ value: decoy.value }));
+          const cells = shuffle([...answerCells, ...decoyCells]).map(
+            (cell, idx) => ({ idx, value: cell.value }),
+          );
+          return [team.id, cells];
+        }),
+      );
+      generated = true;
+      return MOCK_PREVIEW_TEAMS.length;
+    },
+
+    async listPreviewTeams() {
+      return generated ? [...MOCK_PREVIEW_TEAMS] : [];
+    },
+
+    async getGridForTeam(teamId) {
+      if (!generated) {
+        throw new Error('Generate grids before loading a preview.');
+      }
+      if (!MOCK_PREVIEW_TEAMS.some((team) => team.id === teamId)) {
+        throw new Error(`Team #${teamId} was not found.`);
+      }
+      const grid = mockGrids.get(teamId);
+      if (!grid) {
+        throw new Error(`Grid for team #${teamId} was not generated.`);
+      }
+      return grid.map((cell) => ({ ...cell }));
+    },
+  };
+
+  return { questions, decoys, grids };
 }

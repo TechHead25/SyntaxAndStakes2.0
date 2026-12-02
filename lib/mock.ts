@@ -130,6 +130,13 @@ export const MOCK_EVENT_STATE: EventStateRow = {
 // Mutable in-memory dev fixture state (used only when NEXT_PUBLIC_USE_MOCKS=true in development).
 const devEventState: EventStateRow = { ...MOCK_EVENT_STATE };
 const devTeams: TeamRow[] = MOCK_TEAMS.map((t) => ({ ...t }));
+const devR1Results = new Map<number, {
+  score: number;
+  submitted_at: string;
+  entered_by: string;
+  entered_by_name: string;
+  updated_at: string;
+}>();
 
 export function getMockEventState(): EventStateRow {
   return { ...devEventState };
@@ -147,7 +154,7 @@ export function getMockDisplayState(): DisplayState {
     leaderboard = {
       board: 'r1',
       qualify_n: devEventState.r1_qualify_n,
-      rows: MOCK_R1_LEADERBOARD.map((r) => {
+      rows: getMockR1Results().map((r) => {
         const team = devTeams.find((t) => t.id === r.team_id);
         return {
           rank: r.rank,
@@ -155,6 +162,7 @@ export function getMockDisplayState(): DisplayState {
           name: r.name,
           score: r.score,
           submitted_at: r.submitted_at,
+          entered: r.score !== null,
           qualified: (team?.round_reached ?? 1) >= 2,
         };
       }),
@@ -224,6 +232,16 @@ export function getMockDisplayState(): DisplayState {
 }
 
 export function getMockTeamState(): TeamState {
+  const result = devR1Results.get(7);
+  const leaderboard = getMockR1Results()
+    .filter((r) => r.score !== null)
+    .map((r, index) => ({
+      rank: index + 1,
+      code: r.code,
+      name: r.name,
+      score: r.score as number,
+      submitted_at: r.submitted_at as string,
+    }));
   return {
     server_now: nowIso(),
     team: {
@@ -243,6 +261,15 @@ export function getMockTeamState(): TeamState {
       label: devEventState.timer_label,
       ends_at: devEventState.timer_ends_at,
       paused_at: devEventState.paused_at,
+    },
+    r1: {
+      result: {
+        entered: Boolean(result),
+        score: result?.score ?? null,
+        submitted_at: result?.submitted_at ?? null,
+        rank: result ? leaderboard.find((row) => row.code === 'T07')?.rank ?? null : null,
+      },
+      leaderboard: devEventState.board === 'r1' ? leaderboard : null,
     },
     r2: {
       qualified: true,
@@ -323,6 +350,41 @@ export const MOCK_R1_LEADERBOARD: R1LeaderboardRow[] = [
   },
 ];
 
+export function getMockR1Results(): Array<R1LeaderboardRow & {
+  entered_by: string | null;
+  entered_by_name: string | null;
+  updated_at: string | null;
+}> {
+  return devTeams
+    .map((team) => {
+      const result = devR1Results.get(team.id);
+      return {
+        team_id: team.id,
+        code: team.code,
+        name: team.name,
+        score: result?.score ?? null,
+        submitted_at: result?.submitted_at ?? null,
+        rank: null,
+        entered: Boolean(result),
+        entered_by: result?.entered_by ?? null,
+        entered_by_name: result?.entered_by_name ?? null,
+        updated_at: result?.updated_at ?? null,
+      };
+    })
+    .sort((a, b) => {
+      if (a.score === null && b.score === null) return a.code.localeCompare(b.code);
+      if (a.score === null) return 1;
+      if (b.score === null) return -1;
+      return b.score - a.score ||
+        Date.parse(a.submitted_at ?? '') - Date.parse(b.submitted_at ?? '') ||
+        a.code.localeCompare(b.code);
+    })
+    .map((row, index) => ({
+      ...row,
+      rank: row.score === null ? null : index + 1,
+    }));
+}
+
 export const MOCK_R2_LEADERBOARD: R2LeaderboardRow[] = [
   {
     team_id: 3,
@@ -385,7 +447,31 @@ export function mockRpc<T = unknown>(
     case 'r1_grid':
       return MOCK_R1_GRID as T;
     case 'r1_leaderboard':
-      return MOCK_R1_LEADERBOARD as T;
+      return getMockR1Results() as T;
+    case 'r1_results_admin':
+      return getMockR1Results() as T;
+    case 'r1_record_result': {
+      const teamId = Number(args?.p_team);
+      const score = Number(args?.p_score);
+      const submittedAt = String(args?.p_at ?? '');
+      const team = devTeams.find((item) => item.id === teamId);
+      if (!team) throw new Error('Team not found');
+      if (!Number.isInteger(score) || score < 0 || score > 7) {
+        throw new Error('Score must be an integer from 0 to 7');
+      }
+      if (!submittedAt || Date.parse(submittedAt) > Date.now()) {
+        throw new Error('Submission time is in the future');
+      }
+      const updatedAt = nowIso();
+      devR1Results.set(teamId, {
+        score,
+        submitted_at: submittedAt,
+        entered_by: MOCK_PROFILES.admin.id,
+        entered_by_name: MOCK_PROFILES.admin.display_name,
+        updated_at: updatedAt,
+      });
+      return getMockR1Results().find((row) => row.team_id === teamId) as T;
+    }
     case 'r2_leaderboard':
       return MOCK_R2_LEADERBOARD.filter((r) => {
         const team = devTeams.find((t) => t.id === r.team_id);

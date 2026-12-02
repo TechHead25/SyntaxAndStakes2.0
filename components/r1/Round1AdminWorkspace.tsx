@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { getR1AdminGateway, type R1AdminGateway } from '@/lib/r1/client-gateway';
@@ -284,7 +285,20 @@ export function Round1AdminWorkspace({ gateway }: Round1AdminWorkspaceProps) {
           Generate Grids
         </button>
 
-        {(['Print Grids', 'Leaderboard'] as const).map((label) => (
+        <Link
+          href="/admin/r1/print"
+          className="rounded border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+        >
+          Print Team Grids
+        </Link>
+        <Link
+          href="/admin/r1/results"
+          className="rounded border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+        >
+          Enter Results
+        </Link>
+
+        {(['Leaderboard'] as const).map((label) => (
           <span
             key={label}
             title="Upcoming stage"

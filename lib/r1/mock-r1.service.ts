@@ -4,6 +4,7 @@ import type {
   GridGenerationService,
   GridPreviewCell,
   GridPreviewTeam,
+  PrintableTeamGrid,
   QuestionBankEntry,
   QuestionBankService,
 } from './types';
@@ -14,10 +15,12 @@ import {
   validateDecoyValue,
   getGridReadinessStatus,
   validateQuestionEntry,
+  validateGridPreview,
 } from './validation';
 
 const QUESTIONS_STORAGE_KEY = 'ss2_r1_mock_questions_v1';
 const DECOYS_STORAGE_KEY = 'ss2_r1_mock_decoys_v1';
+const GENERATED_GRIDS_STORAGE_KEY = 'ss2_r1_mock_generated_grids_v1';
 
 const DEFAULT_MOCK_QUESTIONS: QuestionBankEntry[] = [
   {
@@ -348,7 +351,84 @@ export function createMockR1Services(
   };
 
   let mockGrids = new Map<number, GridPreviewCell[]>();
-  let generated = false;
+
+  const loadSavedMockGrids = () => {
+    if (typeof window === 'undefined' || mockGrids.size > 0) return;
+
+    let raw: string | null;
+    try {
+      raw = window.localStorage.getItem(GENERATED_GRIDS_STORAGE_KEY);
+    } catch {
+      throw new Error('Unable to read saved mock grids from this browser.');
+    }
+    if (!raw) return;
+
+    let saved: unknown;
+    try {
+      saved = JSON.parse(raw);
+    } catch {
+      throw new Error('Saved mock grids are unreadable. Generate them again.');
+    }
+    if (!Array.isArray(saved)) {
+      throw new Error('Saved mock grids are invalid. Generate them again.');
+    }
+
+    const restored = new Map<number, GridPreviewCell[]>();
+    for (const item of saved) {
+      if (typeof item !== 'object' || item === null) {
+        throw new Error('Saved mock grids are invalid. Generate them again.');
+      }
+      const record = item as Record<string, unknown>;
+      const teamId = record.teamId;
+      const rawCells = record.cells;
+      if (
+        typeof teamId !== 'number' ||
+        !Number.isInteger(teamId) ||
+        !Array.isArray(rawCells) ||
+        restored.has(teamId)
+      ) {
+        throw new Error('Saved mock grids are invalid. Generate them again.');
+      }
+
+      const cells = rawCells.map((cell): GridPreviewCell => {
+        if (typeof cell !== 'object' || cell === null) {
+          throw new Error('Saved mock grids are invalid. Generate them again.');
+        }
+        const gridCell = cell as Record<string, unknown>;
+        if (
+          typeof gridCell.idx !== 'number' ||
+          typeof gridCell.value !== 'string'
+        ) {
+          throw new Error('Saved mock grids are invalid. Generate them again.');
+        }
+        return { idx: gridCell.idx, value: gridCell.value };
+      });
+      validateGridPreview(cells);
+      restored.set(teamId, cells);
+    }
+
+    if (restored.size !== MOCK_PREVIEW_TEAMS.length) {
+      throw new Error('Saved mock grids are incomplete. Generate them again.');
+    }
+    mockGrids = restored;
+  };
+
+  const saveMockGrids = (grids: Map<number, GridPreviewCell[]>) => {
+    if (typeof window === 'undefined') return;
+    const serialized = Array.from(grids, ([teamId, cells]) => ({
+      teamId,
+      cells,
+    }));
+    try {
+      window.localStorage.setItem(
+        GENERATED_GRIDS_STORAGE_KEY,
+        JSON.stringify(serialized),
+      );
+    } catch {
+      throw new Error('Unable to save generated mock grids in this browser.');
+    }
+  };
+
   const grids: GridGenerationService = {
     async generateGrids() {
       const questionList = getQuestions();
@@ -370,7 +450,7 @@ export function createMockR1Services(
         return shuffled;
       };
 
-      mockGrids = new Map(
+      const generatedGrids = new Map(
         MOCK_PREVIEW_TEAMS.map((team) => {
           const answerCells = shuffle(questionList)
             .slice(0, 7)
@@ -384,16 +464,21 @@ export function createMockR1Services(
           return [team.id, cells];
         }),
       );
-      generated = true;
+      saveMockGrids(generatedGrids);
+      mockGrids = generatedGrids;
       return MOCK_PREVIEW_TEAMS.length;
     },
 
     async listPreviewTeams() {
-      return generated ? [...MOCK_PREVIEW_TEAMS] : [];
+      loadSavedMockGrids();
+      return mockGrids.size === MOCK_PREVIEW_TEAMS.length
+        ? [...MOCK_PREVIEW_TEAMS]
+        : [];
     },
 
     async getGridForTeam(teamId) {
-      if (!generated) {
+      loadSavedMockGrids();
+      if (mockGrids.size !== MOCK_PREVIEW_TEAMS.length) {
         throw new Error('Generate grids before loading a preview.');
       }
       if (!MOCK_PREVIEW_TEAMS.some((team) => team.id === teamId)) {
@@ -404,6 +489,16 @@ export function createMockR1Services(
         throw new Error(`Grid for team #${teamId} was not generated.`);
       }
       return grid.map((cell) => ({ ...cell }));
+    },
+
+    async listPrintableGrids(): Promise<PrintableTeamGrid[]> {
+      loadSavedMockGrids();
+      if (mockGrids.size === 0) return [];
+      return MOCK_PREVIEW_TEAMS.map((team) => {
+        const cells = mockGrids.get(team.id) ?? [];
+        validateGridPreview(cells);
+        return { team: { ...team }, cells: cells.map((cell) => ({ ...cell })) };
+      });
     },
   };
 

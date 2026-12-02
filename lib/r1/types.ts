@@ -105,8 +105,14 @@ export interface GridPreviewCell {
   value: string;
 }
 
+export interface PrintableTeamGrid {
+  team: GridPreviewTeam;
+  cells: GridPreviewCell[];
+}
+
 export interface GridGenerationService {
   generateGrids(force: boolean): Promise<number>;
   listPreviewTeams(): Promise<GridPreviewTeam[]>;
   getGridForTeam(teamId: number): Promise<GridPreviewCell[]>;
+  listPrintableGrids(): Promise<PrintableTeamGrid[]>;
 }

@@ -218,6 +218,16 @@ create table if not exists public.r1_submissions (
   entered_at   timestamptz not null default now()
 );
 
+-- Offline-validated final result. This is intentionally separate from claims:
+-- validators enter the authoritative paper-sheet score, not individual claims.
+create table if not exists public.r1_results (
+  team_id      int primary key references public.teams (id) on delete cascade,
+  score        smallint not null check (score between 0 and 7),
+  submitted_at timestamptz not null,
+  entered_by   uuid not null references public.profiles (id),
+  updated_at   timestamptz not null default now()
+);
+
 
 -- =============================================================================
 -- 4. Round 2 tables
@@ -328,24 +338,30 @@ create table if not exists public.r3_answers (
 -- =============================================================================
 -- Internal read helpers (not executable by clients; used by RPCs and feeds)
 -- =============================================================================
+drop function if exists public._r1_board();
 create or replace function public._r1_board()
 returns table (team_id int, code text, name text, score int, submitted_at timestamptz, rank int)
 language sql stable security definer set search_path = public, pg_temp
 as $$
   with s as (
-    select t.id, t.code, t.name,
-           (select count(*)::int
-              from public.r1_claims c
-              join public.r1_grid_cells g on g.team_id = c.team_id and g.idx = c.idx
-             where c.team_id = t.id and g.question_id = c.question_id) as score,
-           sub.submitted_at
+    select t.id as team_id,
+           t.code as code,
+           t.name as name,
+           result.score::int as score,
+           result.submitted_at as submitted_at
       from public.teams t
-      left join public.r1_submissions sub on sub.team_id = t.id
+     left join public.r1_results result on result.team_id = t.id
   )
-  select s.id, s.code, s.name, s.score, s.submitted_at,
-         (rank() over (order by s.score desc, s.submitted_at asc nulls last))::int
+  select s.team_id as team_id,
+         s.code as code,
+         s.name as name,
+         s.score as score,
+         s.submitted_at as submitted_at,
+         case when s.score is null then null
+              else (rank() over (order by s.score desc, s.submitted_at asc))::int
+         end as rank
     from s
-   order by 6, 2
+  order by (s.score is null), 6 nulls last, 2
 $$;
 
 create or replace function public._r2_board()
@@ -712,7 +728,6 @@ create or replace function public.r1_grid(p_team int)
 returns table (idx int, value text, claimed_question int)
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
-#variable_conflict use_column
 begin
   perform ensure(has_role('admin','validator'), 'Not allowed');
   return query
@@ -786,6 +801,79 @@ begin
 end;
 $$;
 
+create or replace function public.r1_record_result(
+  p_team int,
+  p_score int,
+  p_at timestamptz
+)
+returns table (
+  team_id int,
+  score int,
+  submitted_at timestamptz,
+  entered_by uuid,
+  updated_at timestamptz
+)
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+#variable_conflict use_column
+begin
+  perform ensure(has_role('admin','validator'), 'Not allowed');
+  perform ensure(exists (select 1 from teams where id = p_team), 'Team not found');
+  perform ensure(p_score between 0 and 7, 'Score must be an integer from 0 to 7');
+  perform ensure(p_at <= now(), 'Submission time is in the future');
+
+  insert into r1_results (team_id, score, submitted_at, entered_by)
+  values (p_team, p_score, p_at, auth.uid())
+  on conflict (team_id) do update
+    set score = excluded.score,
+        submitted_at = excluded.submitted_at,
+        entered_by = excluded.entered_by,
+        updated_at = now();
+
+  return query
+    select r.team_id as team_id,
+           r.score::int as score,
+           r.submitted_at as submitted_at,
+           r.entered_by as entered_by,
+           r.updated_at as updated_at
+      from r1_results r
+     where r.team_id = p_team;
+end;
+$$;
+
+create or replace function public.r1_results_admin()
+returns table (
+  team_id int,
+  code text,
+  name text,
+  score int,
+  submitted_at timestamptz,
+  entered_by uuid,
+  entered_by_name text,
+  updated_at timestamptz
+)
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+#variable_conflict use_column
+begin
+  perform ensure(has_role('admin','validator'), 'Not allowed');
+  return query
+    select t.id as team_id,
+           t.code as code,
+           t.name as name,
+           r.score::int as score,
+           r.submitted_at as submitted_at,
+           r.entered_by as entered_by,
+           p.display_name as entered_by_name,
+           r.updated_at as updated_at
+      from teams t
+      left join r1_results r on r.team_id = t.id
+      left join profiles p on p.id = r.entered_by
+     order by t.code;
+end;
+$$;
+
+drop function if exists public.r1_leaderboard();
 create or replace function public.r1_leaderboard()
 returns table (team_id int, code text, name text, score int, submitted_at timestamptz, rank int)
 language plpgsql stable security definer set search_path = public, pg_temp
@@ -1234,7 +1322,9 @@ declare
   v_team teams%rowtype;
   v_ev   event_state%rowtype;
   v_now  timestamptz;
-  v_q    boolean;
+  v_q      boolean;
+  v_result jsonb;
+  v_board  jsonb;
 begin
   perform ensure(has_role('team'), 'Not allowed');
   select * into v_team from teams where id = my_team();
@@ -1242,6 +1332,30 @@ begin
   select * into v_ev from event_state where id = 1;
   v_now := coalesce(v_ev.paused_at, now());
   v_q   := v_team.round_reached >= 2;
+  select jsonb_build_object(
+           'entered', r.score is not null,
+           'score', r.score,
+           'submitted_at', r.submitted_at,
+           'rank', (select b.rank from _r1_board() b where b.team_id = r.team_id)
+         )
+    into v_result
+    from r1_results r
+   where r.team_id = v_team.id;
+  if v_result is null then
+    v_result := jsonb_build_object(
+      'entered', false, 'score', null, 'submitted_at', null, 'rank', null);
+  end if;
+
+  if v_ev.board = 'r1' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'rank', b.rank, 'code', b.code, 'name', b.name,
+             'score', b.score, 'submitted_at', b.submitted_at
+           ) order by b.rank, b.code), '[]'::jsonb)
+      into v_board
+      from (select * from _r1_board() where score is not null order by rank, code limit 30) b;
+  else
+    v_board := null;
+  end if;
 
   return jsonb_build_object(
     'server_now', now(),
@@ -1253,6 +1367,9 @@ begin
       'r2_open', v_ev.r2_open, 'r2_deadline', v_ev.r2_deadline, 'r2_frozen', v_ev.r2_frozen),
     'timer', jsonb_build_object(
       'label', v_ev.timer_label, 'ends_at', v_ev.timer_ends_at, 'paused_at', v_ev.paused_at),
+    'r1', jsonb_build_object(
+      'result', v_result,
+      'leaderboard', v_board),
     'r2', jsonb_build_object(
       'qualified', v_q,
       'themes', case when v_q and v_ev.r2_open then coalesce(
@@ -1319,9 +1436,10 @@ begin
     v_board := jsonb_build_object('board', 'r1', 'qualify_n', v_ev.r1_qualify_n, 'rows', coalesce(
       (select jsonb_agg(jsonb_build_object('rank', b.rank, 'code', b.code, 'name', b.name,
                                            'score', b.score, 'submitted_at', b.submitted_at,
+                                           'entered', b.score is not null,
                                            'qualified', t.round_reached >= 2)
                         order by b.rank, b.code)
-         from (select * from _r1_board() x order by x.rank, x.code limit 30) b
+         from (select * from _r1_board() x where x.score is not null order by x.rank, x.code limit 30) b
          join teams t on t.id = b.team_id), '[]'::jsonb));
   elsif v_ev.board = 'r2' then
     v_board := jsonb_build_object('board', 'r2', 'qualify_n', v_ev.r2_qualify_n, 'rows', coalesce(
@@ -1398,7 +1516,7 @@ declare
   t text;
 begin
   foreach t in array array[
-    'teams','profiles','event_state','r1_answer_key','r1_claims','r1_submissions',
+    'teams','profiles','event_state','r1_answer_key','r1_claims','r1_submissions','r1_results',
     'r2_drops','r2_entries','r2_assignments','r2_scores',
     'r3_challenges','r3_bids','r3_answers']
   loop
@@ -1430,6 +1548,7 @@ alter table public.r1_decoys      enable row level security;
 alter table public.r1_grid_cells  enable row level security;
 alter table public.r1_claims      enable row level security;
 alter table public.r1_submissions enable row level security;
+alter table public.r1_results     enable row level security;
 alter table public.r2_themes      enable row level security;
 alter table public.r2_drops       enable row level security;
 alter table public.r2_entries     enable row level security;
@@ -1493,6 +1612,10 @@ create policy r1_claims_select_admin on public.r1_claims for select to authentic
 drop policy if exists r1_submissions_select_admin on public.r1_submissions;
 create policy r1_submissions_select_admin on public.r1_submissions for select to authenticated
   using ((select has_role('admin')));
+
+drop policy if exists r1_results_select_staff on public.r1_results;
+create policy r1_results_select_staff on public.r1_results for select to authenticated
+  using ((select has_role('admin','validator')));
 
 -- r2_themes: admin writes; admin and judges read (teams get themes via team_state).
 drop policy if exists r2_themes_admin on public.r2_themes;
@@ -1591,6 +1714,7 @@ revoke all on all functions in schema public from anon, authenticated, public;
 -- Read-only tables (RLS decides which rows)
 grant select on public.teams, public.profiles, public.event_state, public.audit_log,
                 public.r1_grid_cells, public.r1_claims, public.r1_submissions,
+                public.r1_results,
                 public.r2_entries, public.r3_bids, public.r3_answers
   to authenticated;
 
@@ -1637,6 +1761,8 @@ grant execute on function
   public.r1_grid(int),
   public.r1_set_claim(int, int, int),
   public.r1_submit(int, timestamptz),
+  public.r1_record_result(int, int, timestamptz),
+  public.r1_results_admin(),
   public.r1_leaderboard(),
   public.r2_choose_theme(int),
   public.r2_submit(text, int, timestamptz),

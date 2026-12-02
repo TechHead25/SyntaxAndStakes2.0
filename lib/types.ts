@@ -91,11 +91,12 @@ export interface DisplayLot {
 }
 
 export interface DisplayR1Row {
-  rank: number;
+  rank: number | null;
   code: string;
   name: string;
-  score: number;
+  score: number | null;
   submitted_at: string | null;
+  entered: boolean;
   qualified: boolean;
 }
 
@@ -178,6 +179,21 @@ export interface TeamState {
     r2_frozen: boolean;
   };
   timer: TimerState;
+  r1: {
+    result: {
+      entered: boolean;
+      score: number | null;
+      submitted_at: string | null;
+      rank: number | null;
+    };
+    leaderboard: Array<{
+      rank: number;
+      code: string;
+      name: string;
+      score: number;
+      submitted_at: string;
+    }> | null;
+  };
   r2: {
     qualified: boolean;
     themes: Array<{ id: number; title: string; description: string }>;
@@ -209,9 +225,10 @@ export interface R1LeaderboardRow {
   team_id: number;
   code: string;
   name: string;
-  score: number;
+  score: number | null;
   submitted_at: string | null;
-  rank: number;
+  rank: number | null;
+  entered?: boolean;
 }
 
 export interface R2LeaderboardRow {

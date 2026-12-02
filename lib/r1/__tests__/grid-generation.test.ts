@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseGridGenerationService } from '../grid-generation.service';
 import { createMockR1Services } from '../mock-r1.service';
+import { buildPrintGridSheets } from '../print-grids';
 import type { DecoyEntry, QuestionBankEntry } from '../types';
 import { getGridReadinessStatus } from '../validation';
 
@@ -109,6 +110,17 @@ test('explicit mock grid service mirrors 15-cell grids with seven answers and ei
 
   const lastTeamGrid = await mocks.grids.getGridForTeam(teams[49].id);
   assert.equal(lastTeamGrid.length, 15);
+
+  const printableGrids = await mocks.grids.listPrintableGrids();
+  assert.equal(printableGrids.length, 50);
+  assert.deepEqual(printableGrids[0].team, teams[0]);
+  assert.equal(printableGrids.every(({ cells }) => cells.length === 15), true);
+  assert.equal(
+    printableGrids.every(({ cells }) =>
+      cells.every((cell) => Object.keys(cell).sort().join(',') === 'idx,value'),
+    ),
+    true,
+  );
 });
 
 test('mock grid generation creates separate answer and decoy combinations per team', async () => {
@@ -147,6 +159,45 @@ test('mock grid generation creates separate answer and decoy combinations per te
     valuesInDecoyRange(firstGrid),
     valuesInDecoyRange(secondGrid),
   );
+});
+
+test('mock print grids remain available after recreating the browser gateway', async () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const values = new Map<string, string>([
+    ['ss2_r1_mock_questions_v1', JSON.stringify(validQuestions)],
+    ['ss2_r1_mock_decoys_v1', JSON.stringify(validDecoys)],
+  ]);
+  const mockWindow = {
+    localStorage: {
+      getItem(key: string) {
+        return values.get(key) ?? null;
+      },
+      setItem(key: string, value: string) {
+        values.set(key, value);
+      },
+    },
+  };
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: mockWindow,
+  });
+
+  try {
+    const firstGateway = createMockR1Services(validQuestions, validDecoys);
+    await firstGateway.grids.generateGrids(false);
+    const generated = await firstGateway.grids.listPrintableGrids();
+
+    const reloadedGateway = createMockR1Services(validQuestions, validDecoys);
+    const reloaded = await reloadedGateway.grids.listPrintableGrids();
+    assert.equal(reloaded.length, 50);
+    assert.deepEqual(reloaded[0], generated[0]);
+  } finally {
+    if (previousWindow) {
+      Object.defineProperty(globalThis, 'window', previousWindow);
+    } else {
+      Reflect.deleteProperty(globalThis, 'window');
+    }
+  }
 });
 
 test('Supabase grid service calls the exact generation RPC, supports force, and returns team count', async () => {
@@ -213,4 +264,149 @@ test('grid preview uses r1_grid and strips claimed-question data from returned c
   assert.deepEqual(grid[0], { idx: 0, value: '300' });
   assert.equal('claimed_question' in grid[0], false);
   assert.deepEqual(rpcCalls, [{ name: 'r1_grid', args: { p_team: 19 } }]);
+});
+
+test('print data reads only team labels and generated cell values without writing or exposing answer keys', async () => {
+  const teamRows = [
+    { id: 1, code: 'T01', name: 'First Team' },
+    { id: 2, code: 'T02', name: 'Second Team' },
+  ];
+  const cellRows = teamRows.flatMap((team) =>
+    Array.from({ length: 15 }, (_, idx) => ({
+      team_id: team.id,
+      idx,
+      value: `${team.code}-${idx}`,
+    })),
+  );
+  const queries: Array<{ table: string; selected: string; ordered: string[] }> = [];
+  const fakeSupabase = {
+    from(table: string) {
+      const query = {
+        selected: '',
+        ordered: [] as string[],
+        select(columns: string) {
+          this.selected = columns;
+          return this;
+        },
+        order(column: string) {
+          this.ordered.push(column);
+          return this;
+        },
+        then(resolve: (value: { data: unknown; error: null }) => unknown) {
+          queries.push({
+            table,
+            selected: this.selected,
+            ordered: this.ordered,
+          });
+          const data = table === 'teams' ? teamRows : cellRows;
+          return Promise.resolve({ data, error: null }).then(resolve);
+        },
+      };
+      return query;
+    },
+  } as unknown as SupabaseClient;
+  const service = createSupabaseGridGenerationService(fakeSupabase);
+
+  const printableGrids = await service.listPrintableGrids();
+
+  assert.equal(printableGrids.length, 2);
+  assert.deepEqual(
+    printableGrids.map(({ team }) => team.code),
+    ['T01', 'T02'],
+  );
+  assert.equal(printableGrids[0].cells.length, 15);
+  assert.equal('question_id' in printableGrids[0].cells[0], false);
+  assert.deepEqual(
+    queries.map(({ table, selected }) => ({ table, selected })),
+    [
+      { table: 'teams', selected: 'id, code, name' },
+      { table: 'r1_grid_cells', selected: 'team_id, idx, value' },
+    ],
+  );
+  assert.deepEqual(
+    queries.flatMap(({ ordered }) => ordered),
+    ['code', 'team_id', 'idx'],
+  );
+});
+
+test('print data rejects teams without a complete generated 15-cell grid', async () => {
+  const fakeSupabase = {
+    from(table: string) {
+      const query = {
+        select() {
+          return this;
+        },
+        order() {
+          return this;
+        },
+        then(resolve: (value: { data: unknown; error: null }) => unknown) {
+          const data =
+            table === 'teams'
+              ? [{ id: 1, code: 'T01', name: 'First Team' }]
+              : Array.from({ length: 14 }, (_, idx) => ({
+                  team_id: 1,
+                  idx,
+                  value: String(idx),
+                }));
+          return Promise.resolve({ data, error: null }).then(resolve);
+        },
+      };
+      return query;
+    },
+  } as unknown as SupabaseClient;
+  const service = createSupabaseGridGenerationService(fakeSupabase);
+
+  await assert.rejects(
+    () => service.listPrintableGrids(),
+    /Expected a 15-cell grid/,
+  );
+});
+
+test('print sheet builder creates one sheet per team and blank, unassigned spare sheets', () => {
+  const grids = Array.from({ length: 50 }, (_, index) => ({
+    team: {
+      id: index + 1,
+      code: `T${String(index + 1).padStart(2, '0')}`,
+      name: `Team ${index + 1}`,
+    },
+    cells: Array.from({ length: 15 }, (_, idx) => ({
+      idx,
+      value: `${index + 1}-${idx}`,
+    })),
+  }));
+
+  const regularSheets = buildPrintGridSheets(grids, 0);
+  assert.equal(regularSheets.length, 50);
+  assert.equal(regularSheets[0].teamCode, 'T01');
+  assert.equal(regularSheets[0].teamName, 'Team 1');
+  assert.equal(regularSheets.every((sheet) => sheet.cells.length === 15), true);
+
+  const sheetsWithSpares = buildPrintGridSheets(grids, 2);
+  const spareSheets = sheetsWithSpares.slice(-2);
+  assert.equal(sheetsWithSpares.length, 52);
+  assert.deepEqual(
+    spareSheets.map(({ teamId, teamCode, teamName, cells }) => ({
+      teamId,
+      teamCode,
+      teamName,
+      cellCount: cells.length,
+      values: new Set(cells.map((cell) => cell.value)),
+    })),
+    [
+      {
+        teamId: null,
+        teamCode: '',
+        teamName: '',
+        cellCount: 15,
+        values: new Set(['']),
+      },
+      {
+        teamId: null,
+        teamCode: '',
+        teamName: '',
+        cellCount: 15,
+        values: new Set(['']),
+      },
+    ],
+  );
 });

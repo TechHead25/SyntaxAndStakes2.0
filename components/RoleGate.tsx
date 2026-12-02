@@ -14,7 +14,7 @@ export interface RoleGateProps {
 export async function RoleGate({
   allowed,
   children,
-  redirectMismatch = false,
+  redirectMismatch = true,
 }: RoleGateProps) {
   if (isDevMockEnabled()) {
     const fallbackRole = allowed[0] ?? 'admin';
@@ -29,6 +29,10 @@ export async function RoleGate({
 
   if (!session) {
     redirect('/login');
+  }
+
+  if (!session.profile) {
+    redirect('/login?error=missing_profile');
   }
 
   const { profile } = session;

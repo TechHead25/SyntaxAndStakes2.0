@@ -30,7 +30,16 @@ For development, enter a few rows through those pages (or the Supabase table edi
 1. Create the project in **Mumbai (ap-south-1)**.
 2. **Auth → Sign In / Providers → Email**: disable **Allow new users to sign up**. Accounts are only created by the admin API routes.
 3. **Auth → Rate Limits**: confirm sign-in limits so 10 wrong access codes in a row are throttled. All lab PCs likely share one public IP, so do not set it so low that 15–30 genuine team logins in a few minutes get blocked (see open decision D1).
-4. Post the **Project URL** and **anon key** in the group. DM the **service-role key** to M2 and the supervisor only. Never commit keys; never prefix the service key with `NEXT_PUBLIC_`.
+4. Environment variables: copy the root `.env.example` to `.env.local` (ignored by git).
+
+   | Variable | Used by | Exposure |
+   |---|---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Browser and server | Public |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and server | Public (publishable key; RLS protects the data) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | `app/api/admin/*` routes only | **Server-side only.** Bypasses RLS; never `NEXT_PUBLIC_`, never imported by client code |
+   | `DATABASE_URL` | Applying `schema.sql`, running `tests/rls_test.sql` | **Server-side only.** Local use; not set in Vercel |
+
+5. Post the **Project URL** and **anon key** in the group. DM the **service-role key** to M2 and the supervisor only. Never commit keys; never prefix the service key with `NEXT_PUBLIC_`.
 
 ## 2. Apply the schema
 

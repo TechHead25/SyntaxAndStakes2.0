@@ -1,9 +1,10 @@
-export type Difficulty = "easy" | "medium" | "hard";
+export type Difficulty = 'easy' | 'medium' | 'hard';
 
-export const DIFFICULTIES: readonly Difficulty[] = ["easy", "medium", "hard"];
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 
 export const TARGET_QUESTION_COUNT = 20;
 export const MIN_QUESTIONS_FOR_GRIDS = 7;
+export const MIN_DECOYS_FOR_GRIDS = 8;
 
 export interface QuestionBankEntry {
   id: number;
@@ -42,20 +43,35 @@ export interface PasteParseResult {
   errorCount: number;
 }
 
-export type AppRole =
-  | "admin"
-  | "validator"
-  | "judge"
-  | "auctioneer"
-  | "display"
-  | "team";
+export interface DecoyEntry {
+  id: number;
+  value: string;
+}
 
-export interface SessionInfo {
-  mode: "supabase" | "mock";
-  authenticated: boolean;
-  email: string | null;
-  role: AppRole | null;
-  displayName: string | null;
+export interface DecoyParseLine {
+  lineNumber: number;
+  rawValue: string;
+  normalizedValue: string | null;
+  errors: string[];
+}
+
+export interface DecoyParseResult {
+  lines: DecoyParseLine[];
+  validValues: string[];
+  errorCount: number;
+}
+
+export interface DuplicateDecoyGroup {
+  normalizedValue: string;
+  displayValue: string;
+  decoyIds: number[];
+}
+
+export interface DecoyAnswerCollision {
+  decoyId: number;
+  decoyValue: string;
+  questionId: number;
+  questionAnswer: string;
 }
 
 export interface QuestionBankService {
@@ -64,4 +80,11 @@ export interface QuestionBankService {
   updateQuestion(entry: QuestionBankEntry): Promise<QuestionBankEntry>;
   bulkUpsertQuestions(entries: QuestionBankEntry[]): Promise<QuestionBankEntry[]>;
   deleteQuestion(id: number): Promise<void>;
+}
+
+export interface DecoyService {
+  listDecoys(): Promise<DecoyEntry[]>;
+  addDecoys(values: string[]): Promise<DecoyEntry[]>;
+  updateDecoy(id: number, value: string): Promise<DecoyEntry>;
+  deleteDecoy(id: number): Promise<void>;
 }

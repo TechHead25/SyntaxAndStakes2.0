@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------
+# Secrets — never commit. Share keys in DMs only (Master Build Plan).
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+
+# Database credentials and connection files
+.pgpass
+*.pgpass
+db.env
+*credentials*.json
+service-account*.json
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Database dumps and backups (contain all event data)
+*.dump
+*.backup
+*.sql.gz
+*.tar.gz
+backups/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Deployment and local tooling
+.vercel/
+
+# OS and editor files
+.DS_Store
+Thumbs.db

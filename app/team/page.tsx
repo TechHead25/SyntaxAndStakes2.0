@@ -1,8 +1,9 @@
 import { Header } from '@/components/Header';
 import { RoleGate } from '@/components/RoleGate';
 import { TeamRound3Home } from '@/components/r3/team/TeamRound3Home';
-import { TeamRound1Result } from '@/components/team/TeamRound1Result';
+import { TeamEarlierRounds } from './_components/TeamEarlierRounds';
 
+// Per-user page: always rendered at request time, after M2's layout has checked the session and role.
 export const dynamic = 'force-dynamic';
 
 interface TeamPageProps {
@@ -10,6 +11,12 @@ interface TeamPageProps {
   searchParams: Promise<{ team?: string }>;
 }
 
+/**
+ * /team shows the screen for the current round:
+ *   Round 3 (and qualified) → Round 3 auction panel (M5)
+ *   Round 2                 → Round 2 team portal (build-under-chaos)
+ *   Round 1                 → Round 1 result (M3)
+ */
 export default async function TeamPage({ searchParams }: TeamPageProps) {
   const params = await searchParams;
   const mockTeamId = Math.min(15, Math.max(1, Number(params.team) || 1));
@@ -17,15 +24,8 @@ export default async function TeamPage({ searchParams }: TeamPageProps) {
   return (
     <RoleGate allowed={['team']}>
       <div className="flex min-h-screen flex-col bg-[#171511]">
-        <Header />
-        <TeamRound3Home
-          mockTeamId={mockTeamId}
-          fallback={
-            <div className="min-h-screen bg-neutral-100">
-              <TeamRound1Result />
-            </div>
-          }
-        />
+        <Header role="team" />
+        <TeamRound3Home mockTeamId={mockTeamId} fallback={<TeamEarlierRounds />} />
       </div>
     </RoleGate>
   );

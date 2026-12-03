@@ -569,6 +569,18 @@ revoke all on function public._r3_extra(int, int), public._r3_live_lot(),
                        public._r3_lifeline(int, int, text)
   from anon, authenticated, public;
 
+-- New functions get EXECUTE for PUBLIC by default; only signed-in users may call them.
+revoke all on function
+  public.r3_submit_answer(int, int, text, timestamptz),
+  public.r3_reset_challenge(int),
+  public.r3_team_state(),
+  public.r3_team_bid(int),
+  public.r3_team_answer(text),
+  public.r3_team_lifeline(text),
+  public.r3_use_lifeline(int, int, text),
+  public.r3_console_state(int)
+  from public, anon;
+
 grant execute on function
   public.r3_submit_answer(int, int, text, timestamptz),
   public.r3_reset_challenge(int),

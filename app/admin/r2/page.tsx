@@ -1,0 +1,13 @@
+import { R2Gate } from "@/app/_r2/m2";
+import { AdminR2 } from "./_components/AdminR2";
+
+// Per-user page: always rendered at request time, after M2's layout has checked the session and role.
+export const dynamic = "force-dynamic";
+
+export default function AdminRound2Page() {
+  return (
+    <R2Gate roles={["admin"]}>
+      <AdminR2 />
+    </R2Gate>
+  );
+}

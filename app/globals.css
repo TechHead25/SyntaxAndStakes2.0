@@ -1,0 +1,391 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f5f5f4;
+  --foreground: #0a0a0a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.r1-admin-theme {
+  --r1-bg: #171511;
+  --r1-surface: #24211c;
+  --r1-surface-elevated: #302b24;
+  --r1-foreground: #ebd3af;
+  --r1-muted: #9c8f7d;
+  --r1-border: #51463a;
+  --r1-gold: #c6a269;
+  min-height: 100vh;
+  background: var(--r1-bg);
+  color: var(--r1-foreground);
+}
+
+.r1-admin-theme .bg-white {
+  background-color: var(--r1-surface) !important;
+}
+
+.r1-admin-theme .bg-neutral-50,
+.r1-admin-theme .bg-neutral-100 {
+  background-color: var(--r1-surface-elevated) !important;
+}
+
+.r1-admin-theme .text-neutral-950,
+.r1-admin-theme .text-neutral-900,
+.r1-admin-theme .text-neutral-800,
+.r1-admin-theme .text-neutral-700 {
+  color: var(--r1-foreground) !important;
+}
+
+.r1-admin-theme .text-neutral-600,
+.r1-admin-theme .text-neutral-500,
+.r1-admin-theme .text-neutral-400 {
+  color: var(--r1-muted) !important;
+}
+
+.r1-admin-theme .border-neutral-300,
+.r1-admin-theme .border-neutral-200,
+.r1-admin-theme .border-neutral-100 {
+  border-color: var(--r1-border) !important;
+}
+
+.r1-admin-theme .divide-neutral-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #3a342a !important;
+}
+
+.r1-admin-theme .divide-neutral-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #3a342a !important;
+}
+
+.r1-admin-theme table tr,
+.r1-admin-theme table thead,
+.r1-admin-theme table tbody,
+.r1-admin-theme table th,
+.r1-admin-theme table td {
+  border-color: #3a342a !important;
+}
+
+.r1-admin-theme table tr + tr,
+.r1-admin-theme table tbody tr {
+  border-top-color: #3a342a !important;
+}
+
+.r1-admin-theme input,
+.r1-admin-theme textarea,
+.r1-admin-theme select {
+  border-color: var(--r1-border);
+  background-color: var(--r1-bg);
+  color: var(--r1-foreground);
+}
+
+.r1-admin-theme input::placeholder,
+.r1-admin-theme textarea::placeholder {
+  color: var(--r1-muted);
+}
+
+.r1-admin-theme .bg-neutral-900 {
+  background-color: var(--r1-gold) !important;
+  color: var(--r1-bg) !important;
+}
+
+.r1-admin-theme .bg-blue-50 {
+  background-color: #3a342a !important;
+}
+
+.r1-admin-theme .bg-red-50\/40 {
+  background-color: rgba(196, 61, 50, 0.12) !important;
+}
+
+.r1-admin-theme .bg-emerald-50\/15 {
+  background-color: rgba(67, 134, 106, 0.12) !important;
+}
+
+.r1-admin-theme .bg-emerald-50,
+.r1-admin-theme .bg-emerald-100 {
+  background-color: rgba(67, 134, 106, 0.18) !important;
+}
+
+.r1-admin-theme .bg-amber-50,
+.r1-admin-theme .bg-amber-100 {
+  background-color: rgba(198, 162, 105, 0.18) !important;
+}
+
+.r1-admin-theme .bg-red-50,
+.r1-admin-theme .bg-red-100 {
+  background-color: rgba(196, 61, 50, 0.16) !important;
+}
+
+.r1-admin-theme .border-emerald-200,
+.r1-admin-theme .border-emerald-300 {
+  border-color: #43866a !important;
+}
+
+.r1-admin-theme .border-amber-200,
+.r1-admin-theme .border-amber-300 {
+  border-color: #c6a269 !important;
+}
+
+.r1-admin-theme .border-red-200,
+.r1-admin-theme .border-red-300,
+.r1-admin-theme .border-red-400 {
+  border-color: #c43d32 !important;
+}
+
+.r1-admin-theme .text-emerald-700,
+.r1-admin-theme .text-emerald-800,
+.r1-admin-theme .text-emerald-900 {
+  color: #70b895 !important;
+}
+
+.r1-admin-theme .text-amber-700,
+.r1-admin-theme .text-amber-800,
+.r1-admin-theme .text-amber-900,
+.r1-admin-theme .text-amber-950 {
+  color: #e0b96f !important;
+}
+
+.r1-admin-theme .text-red-700,
+.r1-admin-theme .text-red-800,
+.r1-admin-theme .text-red-900,
+.r1-admin-theme .text-red-950 {
+  color: #f08072 !important;
+}
+
+.r1-admin-theme input,
+.r1-admin-theme select {
+  color-scheme: dark;
+}
+
+.r1-admin-theme .hover\:bg-neutral-800:hover,
+.r1-admin-theme .hover\:bg-neutral-900:hover {
+  background-color: #d7b979 !important;
+}
+
+.r1-admin-theme .hover\:bg-neutral-100:hover,
+.r1-admin-theme .hover\:bg-neutral-50:hover {
+  background-color: var(--r1-surface-elevated) !important;
+}
+
+.ss-font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+.ss-checkerboard {
+  height: 10px;
+  background-color: #171511;
+  background-image:
+    linear-gradient(45deg, #ebd3af 25%, transparent 25%),
+    linear-gradient(-45deg, #ebd3af 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ebd3af 75%),
+    linear-gradient(-45deg, transparent 75%, #ebd3af 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.r1-print-page {
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: 1.5rem 1rem;
+}
+
+.r1-print-controls {
+  margin-bottom: 1.5rem;
+}
+
+.r1-print-sheets {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.r1-print-sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(210mm, calc(100vw - 2rem));
+  min-height: 297mm;
+  padding: 9mm;
+  background: white;
+  color: #111;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
+  break-inside: avoid-page;
+  page-break-inside: avoid;
+}
+
+.r1-print-sheet-header {
+  display: flex;
+  min-height: 40mm;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6mm;
+}
+
+.r1-print-team-details {
+  min-width: 0;
+  flex: 1;
+}
+
+.r1-print-event-name {
+  margin: 0 0 2mm;
+  font-size: 15pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.r1-print-team-code {
+  min-height: 10mm;
+  margin: 0;
+  font-size: 26pt;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.r1-print-team-name {
+  min-height: 9mm;
+  margin: 1mm 0 0;
+  font-size: 19pt;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.r1-print-qr {
+  box-sizing: border-box;
+  display: block;
+  flex: 0 0 32mm;
+  width: 32mm;
+  height: 32mm;
+  object-fit: contain;
+}
+
+.r1-print-qr-empty {
+  border: 0;
+}
+
+.r1-print-instructions {
+  margin: 4mm 0 3mm;
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+.r1-print-grid {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 2mm;
+}
+
+.r1-print-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1.2px solid #222;
+}
+
+.r1-print-cell-value {
+  display: flex;
+  min-height: 17mm;
+  align-items: center;
+  justify-content: center;
+  padding: 2mm;
+  text-align: center;
+  font-size: 17pt;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.r1-print-writing-space {
+  flex: 1;
+  min-height: 12mm;
+  border-top: 1px solid #777;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 210mm;
+    min-height: 0;
+    margin: 0 !important;
+    background: #fff !important;
+  }
+
+  body {
+    display: block !important;
+  }
+
+  body > *:not(.r1-print-root) {
+    display: none !important;
+  }
+
+  body > .r1-print-root {
+    display: block !important;
+    width: 210mm;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .r1-print-non-printable,
+  .r1-print-controls {
+    display: none !important;
+  }
+
+  .r1-print-page {
+    width: 210mm;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .r1-print-sheets {
+    display: block;
+  }
+
+  .r1-print-sheet {
+    width: 210mm;
+    height: 297mm;
+    min-height: 0;
+    margin: 0;
+    padding: 9mm;
+    box-shadow: none;
+    page-break-inside: avoid;
+    break-inside: avoid-page;
+    page-break-after: always;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .r1-print-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

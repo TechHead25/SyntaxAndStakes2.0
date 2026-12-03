@@ -32,7 +32,7 @@ export function TeamR3Panel({
   return (
     <div className="space-y-4">
       {/* Scoreboard strip */}
-      <div className="grid grid-cols-2 border border-[#51463A] bg-[#24211C] sm:grid-cols-4">
+      <div className="rounded grid grid-cols-2 border border-[#51463A] bg-[#24211C] sm:grid-cols-4">
         <Stat label="Wallet" value={credits(state.wallet)} sub={`of ${credits(s?.credits)} credits`} gold />
         <Stat label="Points" value={String(state.points ?? 0)} sub={`${state.solves ?? 0} correct`} />
         <Stat label="Rank" value={state.rank ? `#${state.rank}` : '—'} sub="of Round 3 teams" />
@@ -40,12 +40,12 @@ export function TeamR3Panel({
       </div>
 
       {state.event.paused_at ? (
-        <p className="border border-[#C43D32] bg-[#3a1d19] p-3 text-center text-sm font-bold uppercase tracking-wider text-[#f0b0a8]">
+        <p className="rounded border border-[#C43D32] bg-[#C43D32]/15 p-3 text-center text-sm font-semibold text-[#f08072]">
           The event is paused. Timers are stopped.
         </p>
       ) : null}
       {state.event.frozen ? (
-        <p className="border border-[#51463A] p-3 text-center text-sm text-[#9C8F7D]">Round 3 is frozen. Results are final.</p>
+        <p className="rounded border border-[#51463A] p-3 text-center text-sm text-[#9C8F7D]">Round 3 is frozen. Results are final.</p>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -53,7 +53,7 @@ export function TeamR3Panel({
           {!lot ? (
             <Panel title="Auction floor">
               <div className="py-10 text-center">
-                <p className="text-3xl font-black text-[#EBD3AF]">
+                <p className="text-3xl font-bold text-[#EBD3AF]">
                   {(state.lots_total ?? 0) > 0 && state.lots_closed === state.lots_total ? 'The auction is over' : 'Waiting for the next lot'}
                 </p>
                 <p className="mt-2 text-sm text-[#9C8F7D]">
@@ -81,8 +81,8 @@ export function TeamR3Panel({
 function Stat({ label, value, sub, gold }: { label: string; value: string; sub?: string; gold?: boolean }) {
   return (
     <div className="border-b border-r border-[#51463A] px-4 py-3 sm:border-b-0 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r sm:last:border-r-0">
-      <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-[#9C8F7D]">{label}</span>
-      <span className={cx('block font-mono text-3xl font-black tabular-nums', gold ? 'text-[#C6A269]' : 'text-[#EBD3AF]')}>{value}</span>
+      <span className="block text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">{label}</span>
+      <span className={cx('block font-mono text-3xl font-bold tabular-nums', gold ? 'text-[#C6A269]' : 'text-[#EBD3AF]')}>{value}</span>
       {sub ? <span className="block text-[11px] text-[#9C8F7D]">{sub}</span> : null}
     </div>
   );
@@ -112,13 +112,13 @@ function LotCard({
       {/* What is being auctioned */}
       {lot.status !== 'solving' ? (
         lot.riddle ? (
-          <div className="mb-4 border-l-4 border-[#C6A269] bg-[#171511] p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C6A269]">Riddle</p>
+          <div className="mb-4 rounded-r border-l-4 border-[#C6A269] bg-[#171511] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#C6A269]">Riddle</p>
             <p className="mt-1 text-xl italic leading-relaxed text-[#EBD3AF]">{lot.riddle}</p>
           </div>
         ) : lot.title ? (
-          <div className="mb-4 border-l-4 border-[#C6A269] bg-[#171511] p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C6A269]">Challenge</p>
+          <div className="mb-4 rounded-r border-l-4 border-[#C6A269] bg-[#171511] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#C6A269]">Challenge</p>
             <p className="mt-1 text-2xl font-bold text-[#EBD3AF]">{lot.title}</p>
           </div>
         ) : (
@@ -185,7 +185,7 @@ function Bidding({
     return (
       <div className="space-y-3">
         <Countdown label={`Re-bid · round ${lot.bid_round}`} seconds={seconds} paused={paused} size="lg" />
-        <p className="border border-[#51463A] p-4 text-center text-[#9C8F7D]">
+        <p className="rounded border border-[#51463A] p-4 text-center text-[#9C8F7D]">
           The top bids tied. Only the tied teams are re-bidding. Hang tight!
         </p>
       </div>
@@ -196,11 +196,11 @@ function Bidding({
     <div className="space-y-4">
       <Countdown label={lot.is_rebid ? `Tie! Re-bid round ${lot.bid_round}` : 'Bidding closes in'} seconds={seconds} paused={paused} size="lg" />
       {lot.is_rebid ? (
-        <p className="border border-[#C6A269] p-3 text-sm text-[#C6A269]">Your bid tied for the top. Place a new sealed bid to break the tie.</p>
+        <p className="rounded border border-[#C6A269] p-3 text-sm text-[#C6A269]">Your bid tied for the top. Place a new sealed bid to break the tie.</p>
       ) : null}
 
-      <div className="border border-[#51463A] bg-[#171511] p-4">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">Your sealed bid</p>
+      <div className="rounded border border-[#51463A] bg-[#171511] p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">Your sealed bid</p>
         <p className="mt-1 text-sm text-[#9C8F7D]">
           Highest bid wins the right to answer. Only the winner pays. Other teams can&apos;t see your bid.
         </p>
@@ -224,32 +224,32 @@ function Bidding({
                 setValue(e.target.value.replace(/\D/g, ''));
                 setErr(null);
               }}
-              className="h-12 min-w-0 flex-1 border border-[#51463A] bg-[#0f0e0b] px-3 text-center font-mono text-3xl font-bold text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none disabled:opacity-50"
+              className="rounded h-12 min-w-0 flex-1 border border-[#51463A] bg-[#0f0e0b] px-3 text-center font-mono text-3xl font-bold text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none disabled:opacity-50"
             />
             <Button size="lg" onClick={() => bump(inc)} disabled={!lot.can_bid || timeUp} aria-label={`Raise by ${inc}`}>+</Button>
           </div>
           <div className="flex flex-wrap gap-2">
             {[inc * 5, inc * 10, inc * 25].map((d) => (
-              <Button key={d} size="sm" variant="ghost" className="border-[#51463A]" disabled={!lot.can_bid || timeUp} onClick={() => bump(d)}>
+              <Button key={d} size="sm" disabled={!lot.can_bid || timeUp} onClick={() => bump(d)}>
                 +{d}
               </Button>
             ))}
-            <Button size="sm" variant="ghost" className="border-[#51463A]" disabled={!lot.can_bid || timeUp || wallet < inc} onClick={() => { setValue(String(wallet - (wallet % inc))); setErr(null); }}>
+            <Button size="sm" disabled={!lot.can_bid || timeUp || wallet < inc} onClick={() => { setValue(String(wallet - (wallet % inc))); setErr(null); }}>
               All in ({wallet - (wallet % inc)})
             </Button>
           </div>
-          {err ? <p className="text-sm text-[#e0786e]" role="alert">{err}</p> : null}
+          {err ? <p className="text-sm text-[#f08072]" role="alert">{err}</p> : null}
           <Button type="submit" variant="primary" size="xl" busy={saving} disabled={!lot.can_bid || timeUp || !value}>
             {lot.my_bid ? 'Change my bid' : 'Place sealed bid'}
           </Button>
         </form>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className={lot.my_bid ? 'font-bold text-[#8fc48a]' : 'text-[#9C8F7D]'}>
+          <span className={lot.my_bid ? 'font-bold text-[#70b895]' : 'text-[#9C8F7D]'}>
             {lot.my_bid ? `✓ Bid in: ${credits(lot.my_bid)} credits (you can change it until time is up)` : 'No bid placed yet'}
           </span>
           <span className="text-[#9C8F7D]">{lot.bids_in} team{lot.bids_in === 1 ? '' : 's'} have bid</span>
         </div>
-        {timeUp ? <p className="mt-2 text-sm text-[#e0786e]">Time is up. Waiting for the auctioneer to close bidding.</p> : null}
+        {timeUp ? <p className="mt-2 text-sm text-[#f08072]">Time is up. Waiting for the auctioneer to close bidding.</p> : null}
       </div>
     </div>
   );
@@ -260,9 +260,9 @@ function Awarded({ lot }: { lot: R3TeamLot }) {
     return <p className="py-8 text-center text-2xl font-bold text-[#9C8F7D]">No bids. This lot goes unsold.</p>;
   }
   return (
-    <div className={cx('py-8 text-center', lot.i_won && 'border-2 border-[#C6A269] bg-[#2b2418]')}>
-      <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#9C8F7D]">Sold</p>
-      <p className="mt-1 text-4xl font-black text-[#C6A269]">{lot.i_won ? 'You won the lot!' : `${lot.winner.code} · ${lot.winner.name}`}</p>
+    <div className={cx('py-8 text-center', lot.i_won && 'rounded border-2 border-[#C6A269] bg-[#2b2418]')}>
+      <p className="text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">Sold</p>
+      <p className="mt-1 text-4xl font-bold text-[#C6A269]">{lot.i_won ? 'You won the lot!' : `${lot.winner.code} · ${lot.winner.name}`}</p>
       <p className="mt-2 font-mono text-xl text-[#EBD3AF]">for {credits(lot.winning_bid)} credits</p>
       <p className="mt-3 text-sm text-[#9C8F7D]">
         {lot.i_won ? 'The question appears here when solving starts. Get ready!' : 'Not yours this time. Save your credits for the next lot.'}
@@ -346,30 +346,30 @@ function Solving({
         ) : null}
       </div>
 
-      <div className="border border-[#51463A] bg-[#171511] p-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C6A269]">Question</p>
+      <div className="rounded border border-[#51463A] bg-[#171511] p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#C6A269]">Question</p>
         {lot.title ? <h3 className="mt-1 text-2xl font-bold text-[#EBD3AF]">{lot.title}</h3> : null}
         <p className="mt-2 whitespace-pre-wrap font-mono text-sm leading-relaxed text-[#EBD3AF]">{lot.prompt}</p>
         {lot.hint ? (
-          <div className="mt-3 border border-dashed border-[#C6A269] bg-[#2b2418] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C6A269]">{freeHint ? 'Your hint (hint lot)' : 'Hint lifeline'}</p>
+          <div className="rounded mt-3 border border-dashed border-[#C6A269] bg-[#2b2418] p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#C6A269]">{freeHint ? 'Your hint (hint lot)' : 'Hint lifeline'}</p>
             <p className="mt-1 text-sm text-[#EBD3AF]">{lot.hint}</p>
           </div>
         ) : null}
       </div>
 
       {lot.can_answer || lot.my_answer ? (
-        <div className="border border-[#51463A] p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">Your answer</p>
+        <div className="rounded border border-[#51463A] p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">Your answer</p>
           {lot.my_answer ? (
-            <div className={cx('mt-2 border p-3', lot.my_answer.verdict === 'correct' ? 'border-[#6FA36B] bg-[#1d2a1c]' : lot.my_answer.verdict === 'incorrect' ? 'border-[#C43D32] bg-[#2a1a17]' : 'border-[#51463A] bg-[#0f0e0b]')}>
+            <div className={cx('rounded mt-2 border p-3', lot.my_answer.verdict === 'correct' ? 'border-[#43866a] bg-[#1d2a1c]' : lot.my_answer.verdict === 'incorrect' ? 'border-[#C43D32] bg-[#2a1a17]' : 'border-[#51463A] bg-[#0f0e0b]')}>
               <p className="whitespace-pre-wrap break-words font-mono text-sm text-[#EBD3AF]">{lot.my_answer.answer}</p>
               <p className="mt-1 text-[11px] text-[#9C8F7D]">
                 Submitted {fmtTime(lot.my_answer.answered_at)} ·{' '}
                 {lot.my_answer.verdict === 'correct' ? (
-                  <b className="text-[#8fc48a]">Correct! +100</b>
+                  <b className="text-[#70b895]">Correct! +100</b>
                 ) : lot.my_answer.verdict === 'incorrect' ? (
-                  <b className="text-[#e0786e]">Incorrect</b>
+                  <b className="text-[#f08072]">Incorrect</b>
                 ) : (
                   'Waiting for the judges'
                 )}
@@ -389,7 +389,7 @@ function Solving({
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={lot.my_answer ? 'Submit a new answer to replace the one above (allowed until it is marked)…' : 'Write your answer or code here…'}
-                className="w-full border border-[#51463A] bg-[#0f0e0b] p-3 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
+                className="rounded w-full border border-[#51463A] bg-[#0f0e0b] p-3 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
               />
               <Button type="submit" variant="primary" size="xl" busy={saving} disabled={!text.trim()}>
                 {lot.my_answer ? 'Replace answer' : 'Submit answer'}
@@ -398,12 +398,12 @@ function Solving({
           ) : null}
         </div>
       ) : (
-        <p className="border border-[#51463A] p-4 text-center text-[#9C8F7D]">{lot.answer_block ?? 'You are not answering this lot.'} Watch and learn!</p>
+        <p className="rounded border border-[#51463A] p-4 text-center text-[#9C8F7D]">{lot.answer_block ?? 'You are not answering this lot.'} Watch and learn!</p>
       )}
 
       {s?.lifelines_on && lot.can_answer && !marked ? (
-        <div className="border border-[#51463A] p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">Lifelines · one of each per lot</p>
+        <div className="rounded border border-[#51463A] p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">Lifelines · one of each per lot</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <LifelineButton
               title="Reveal hint"
@@ -448,7 +448,7 @@ function LifelineButton({
   onBuy: () => void;
 }) {
   return (
-    <div className={cx('flex flex-col justify-between gap-2 border p-3', used ? 'border-[#6FA36B] bg-[#1d2a1c]' : 'border-[#51463A] bg-[#171511]')}>
+    <div className={cx('rounded flex flex-col justify-between gap-2 border p-3', used ? 'border-[#43866a] bg-[#1d2a1c]' : 'border-[#51463A] bg-[#171511]')}>
       <div>
         <p className="font-bold text-[#EBD3AF]">{title}</p>
         <p className="text-xs text-[#9C8F7D]">{used ? 'Used on this lot.' : desc}</p>
@@ -468,8 +468,8 @@ function Rules({ state }: { state: R3TeamState }) {
   const s = state.settings;
   if (!s) return null;
   return (
-    <details className="border border-[#51463A] bg-[#24211C]">
-      <summary className="cursor-pointer px-4 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#C6A269]">How it works</summary>
+    <details className="rounded border border-[#51463A] bg-[#24211C]">
+      <summary className="cursor-pointer px-4 py-2.5 text-base font-semibold text-[#EBD3AF]">How it works</summary>
       <ul className="list-disc space-y-1.5 px-8 pb-4 text-sm text-[#9C8F7D]">
         <li>Every team starts with {credits(s.credits)} credits.</li>
         <li>{s.riddle_mode ? 'Each lot opens with a riddle about the challenge.' : 'Each lot opens with its title.'} Place one sealed bid, in steps of {s.increment}.</li>

@@ -38,7 +38,7 @@ export function Leaderboard({ api, state, refresh }: { api: R3Api; state: R3Cons
       title="Round 3 leaderboard"
       actions={
         <>
-          <Button size="sm" variant="ghost" onClick={download} disabled={rows.length === 0}>
+          <Button size="sm" onClick={download} disabled={rows.length === 0}>
             CSV
           </Button>
           <Button size="sm" onClick={() => setShowWinner((v) => !v)} disabled={allClosed}>
@@ -57,15 +57,15 @@ export function Leaderboard({ api, state, refresh }: { api: R3Api; state: R3Cons
       }
     >
       {onProjector ? (
-        <p className="mb-3 text-xs text-[#8fc48a]">● Live on the projector and on every team screen.</p>
+        <p className="mb-3 text-xs text-[#70b895]">● Live on the projector and on every team screen.</p>
       ) : null}
 
       {crown && winners.length > 0 && winners[0].points > 0 ? (
-        <div className="mb-4 border-2 border-[#C6A269] bg-[#2b2418] p-5 text-center">
-          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#9C8F7D]">
+        <div className="mb-4 rounded border-2 border-[#C6A269] bg-[#2b2418] p-5 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
             {allClosed ? 'Champion' : 'Currently leading'}
           </p>
-          <p className="mt-1 text-4xl font-black text-[#C6A269]">
+          <p className="mt-1 text-4xl font-bold text-[#C6A269]">
             {winners.map((w) => `${w.code} · ${w.name}`).join('  &  ')}
           </p>
           <p className="mt-1 font-mono text-[#EBD3AF]">
@@ -80,7 +80,7 @@ export function Leaderboard({ api, state, refresh }: { api: R3Api; state: R3Cons
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-sm">
             <thead>
-              <tr className="border-b border-[#51463A] text-left text-[10px] uppercase tracking-wider text-[#9C8F7D]">
+              <tr className="border-b border-[#51463A] bg-[#302B24] text-left text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
                 <th className="py-2 pr-3">Rank</th>
                 <th className="py-2 pr-3">Team</th>
                 <th className="py-2 pr-3 text-right">Points</th>

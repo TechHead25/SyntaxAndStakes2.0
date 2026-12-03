@@ -23,6 +23,13 @@ export const C = {
   green: '#6FA36B',
 };
 
+/** Small caption above a stat or field group (Round 1 stat-card label). */
+export const LABEL = 'text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]';
+/** Table header row, as in the Round 1 question bank. */
+export const THEAD = 'bg-[#302B24] text-left text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]';
+/** Inner box inside a panel. */
+export const BOX = 'rounded border border-[#51463A] bg-[#171511]';
+
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
@@ -41,25 +48,28 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cx('border border-[#51463A] bg-[#24211C]', className)}>
+    <section className={cx('overflow-hidden rounded border border-[#51463A] bg-[#24211C]', className)}>
       {title || actions ? (
-        <header className="flex min-h-10 items-center justify-between gap-3 border-b border-[#51463A] px-4 py-2">
-          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#C6A269]">{title}</h2>
-          {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-[#51463A] px-5 py-3">
+          <h2 className="text-base font-semibold text-[#EBD3AF]">{title}</h2>
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </header>
       ) : null}
-      <div className={cx('p-4', bodyClassName)}>{children}</div>
+      <div className={cx('p-5', bodyClassName)}>{children}</div>
     </section>
   );
 }
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success';
+type Variant = 'primary' | 'secondary' | 'danger' | 'alert' | 'ghost' | 'success';
 
+// Same button language as the Control Centre and Round 1 admin: gold fill for
+// the main action, bordered surface for the rest, red outline for destructive.
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-[#C6A269] text-[#171511] hover:bg-[#d7b57d] border-[#C6A269]',
-  secondary: 'bg-[#302B24] text-[#EBD3AF] hover:bg-[#3b352c] border-[#51463A]',
-  danger: 'bg-[#C43D32] text-white hover:bg-[#d24b40] border-[#C43D32]',
-  success: 'bg-[#3F6B3C] text-white hover:bg-[#4a7c46] border-[#4a7c46]',
+  primary: 'bg-[#C6A269] text-[#171511] hover:bg-[#d7b979] border-[#C6A269]',
+  secondary: 'bg-[#24211C] text-[#EBD3AF] hover:bg-[#302B24] border-[#51463A] hover:border-[#C6A269]',
+  danger: 'bg-[#171511] text-[#f08072] hover:bg-[#C43D32]/15 border-[#C43D32]',
+  alert: 'bg-[#C43D32] text-white hover:bg-[#d24b40] border-[#C43D32]',
+  success: 'bg-[#43866a]/20 text-[#70b895] hover:bg-[#43866a]/30 border-[#43866a]',
   ghost: 'bg-transparent text-[#9C8F7D] hover:text-[#EBD3AF] border-transparent',
 };
 
@@ -73,13 +83,13 @@ export const Button = forwardRef<
       type="button"
       disabled={disabled || busy}
       className={cx(
-        'inline-flex items-center justify-center gap-2 border font-bold uppercase tracking-wider transition-colors',
-        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A269]',
+        'inline-flex items-center justify-center gap-2 rounded border font-semibold transition-colors',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269]',
         'disabled:cursor-not-allowed disabled:opacity-40',
-        size === 'sm' && 'h-8 px-3 text-[11px]',
-        size === 'md' && 'h-10 px-4 text-xs',
-        size === 'lg' && 'h-12 px-6 text-sm',
-        size === 'xl' && 'h-16 w-full px-6 text-lg',
+        size === 'sm' && 'min-h-8 px-3 py-1.5 text-xs',
+        size === 'md' && 'min-h-10 px-3.5 py-2 text-sm',
+        size === 'lg' && 'min-h-12 px-5 py-2.5 text-base',
+        size === 'xl' && 'min-h-14 w-full px-6 py-3 text-lg',
         VARIANTS[variant],
         className,
       )}
@@ -122,7 +132,7 @@ export function ConfirmButton({
   }, [armed]);
   return (
     <Button
-      variant={armed ? 'danger' : variant}
+      variant={armed ? 'alert' : variant}
       size={size}
       disabled={disabled}
       busy={busy}
@@ -147,8 +157,8 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
       <input
         ref={ref}
         className={cx(
-          'h-10 w-full border border-[#51463A] bg-[#171511] px-3 text-sm text-[#EBD3AF] placeholder:text-[#6f6557]',
-          'focus:border-[#C6A269] focus:outline-none disabled:opacity-50',
+          'min-h-10 w-full rounded border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] placeholder:text-[#9C8F7D]',
+          'focus:border-[#C6A269] focus:outline-none disabled:opacity-50 [color-scheme:dark]',
           className,
         )}
         {...rest}
@@ -160,9 +170,9 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">{label}</span>
+      <span className="mb-1 block text-xs font-semibold text-[#EBD3AF]">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-[11px] text-[#9C8F7D]">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs text-[#9C8F7D]">{hint}</span> : null}
     </label>
   );
 }
@@ -188,18 +198,18 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-start gap-3 border border-[#51463A] bg-[#171511] p-3 text-left disabled:opacity-50"
+      className="flex w-full items-start gap-3 rounded border border-[#51463A] bg-[#171511] p-3 text-left transition-colors hover:border-[#C6A269] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269] disabled:opacity-50"
     >
       <span
         className={cx(
-          'mt-0.5 flex h-5 w-9 shrink-0 items-center border px-0.5 transition-colors',
+          'mt-0.5 flex h-5 w-9 shrink-0 items-center rounded-full border px-0.5 transition-colors',
           checked ? 'justify-end border-[#C6A269] bg-[#C6A269]' : 'justify-start border-[#51463A] bg-[#302B24]',
         )}
       >
-        <span className={cx('h-3.5 w-3.5', checked ? 'bg-[#171511]' : 'bg-[#9C8F7D]')} />
+        <span className={cx('h-3.5 w-3.5 rounded-full', checked ? 'bg-[#171511]' : 'bg-[#9C8F7D]')} />
       </span>
       <span>
-        <span className="block text-sm font-bold text-[#EBD3AF]">{label}</span>
+        <span className="block text-sm font-semibold text-[#EBD3AF]">{label}</span>
         {description ? <span className="block text-xs text-[#9C8F7D]">{description}</span> : null}
       </span>
     </button>
@@ -207,18 +217,18 @@ export function Toggle({
 }
 
 const STATUS_STYLE: Record<LotStatus, string> = {
-  draft: 'border-[#51463A] text-[#9C8F7D]',
-  bidding: 'border-[#C6A269] bg-[#C6A269] text-[#171511]',
-  awarded: 'border-[#C6A269] text-[#C6A269]',
-  solving: 'border-[#6FA36B] bg-[#3F6B3C] text-white',
-  closed: 'border-[#51463A] bg-[#302B24] text-[#9C8F7D]',
+  draft: 'border-[#51463A] bg-[#302B24] text-[#9C8F7D]',
+  bidding: 'border-[#C6A269] bg-[#C6A269]/20 text-[#e0b96f]',
+  awarded: 'border-[#C6A269] bg-[#C6A269]/10 text-[#e0b96f]',
+  solving: 'border-[#43866a] bg-[#43866a]/20 text-[#70b895]',
+  closed: 'border-[#51463A] bg-[#24211C] text-[#9C8F7D]',
 };
 
 export function StatusChip({ status, className }: { status: LotStatus; className?: string }) {
   return (
     <span
       className={cx(
-        'inline-flex h-5 items-center border px-1.5 text-[10px] font-bold uppercase tracking-wider',
+        'inline-flex items-center rounded border px-2 py-0.5 text-xs font-semibold capitalize',
         STATUS_STYLE[status],
         className,
       )}
@@ -232,11 +242,11 @@ export function Badge({ children, tone = 'muted' }: { children: ReactNode; tone?
   return (
     <span
       className={cx(
-        'inline-flex h-5 items-center border px-1.5 text-[10px] font-bold uppercase tracking-wider',
-        tone === 'muted' && 'border-[#51463A] text-[#9C8F7D]',
-        tone === 'gold' && 'border-[#C6A269] text-[#C6A269]',
-        tone === 'green' && 'border-[#6FA36B] text-[#8fc48a]',
-        tone === 'red' && 'border-[#C43D32] text-[#e0786e]',
+        'inline-flex items-center whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold',
+        tone === 'muted' && 'border-[#51463A] bg-[#302B24] text-[#9C8F7D]',
+        tone === 'gold' && 'border-[#C6A269] bg-[#C6A269]/15 text-[#e0b96f]',
+        tone === 'green' && 'border-[#43866a] bg-[#43866a]/20 text-[#70b895]',
+        tone === 'red' && 'border-[#C43D32] bg-[#C43D32]/15 text-[#f08072]',
       )}
     >
       {children}
@@ -262,21 +272,21 @@ export function Countdown({
   return (
     <div
       className={cx(
-        'flex items-center justify-between gap-4 border px-4',
+        'flex items-center justify-between gap-4 rounded border px-4',
         size === 'lg' ? 'py-3' : 'py-2',
         over ? 'border-[#C43D32] bg-[#3a1d19]' : urgent ? 'border-[#C43D32]' : 'border-[#51463A] bg-[#171511]',
       )}
       role="timer"
       aria-live="off"
     >
-      <span className="text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">
+      <span className={LABEL}>
         {label}
         {paused ? <span className="ml-2 text-[#C43D32]">Paused</span> : null}
       </span>
       <span
         className={cx(
-          'font-mono font-bold tabular-nums',
-          size === 'lg' ? 'text-4xl' : 'text-2xl',
+          'whitespace-nowrap font-mono font-bold tabular-nums',
+          size === 'lg' ? 'text-3xl sm:text-4xl' : 'text-2xl',
           over || urgent ? 'text-[#e0786e]' : 'text-[#EBD3AF]',
         )}
       >
@@ -287,12 +297,12 @@ export function Countdown({
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="border border-dashed border-[#51463A] p-6 text-center text-sm text-[#9C8F7D]">{children}</p>;
+  return <p className="rounded border border-dashed border-[#51463A] p-6 text-center text-sm text-[#9C8F7D]">{children}</p>;
 }
 
 export function ErrorBanner({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="border border-[#C43D32] bg-[#3a1d19] px-4 py-2 text-sm text-[#f0b0a8]">
+    <div role="alert" className="rounded border border-[#C43D32] bg-[#C43D32]/15 px-4 py-3 text-sm text-[#f08072]">
       {children}
     </div>
   );

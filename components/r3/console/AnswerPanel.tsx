@@ -48,7 +48,7 @@ export function AnswerPanel({
 
   if (answering.length === 0) {
     return (
-      <p className="border border-dashed border-[#51463A] p-4 text-sm text-[#9C8F7D]">
+      <p className="rounded border border-dashed border-[#51463A] p-4 text-sm text-[#9C8F7D]">
         No team won this lot, so nobody answers it. Close the lot to move on.
       </p>
     );
@@ -121,8 +121,8 @@ function AnswerTile({
   return (
     <div
       className={cx(
-        'border p-3',
-        answer?.verdict === 'correct' ? 'border-[#6FA36B] bg-[#1d2a1c]' : answer?.verdict === 'incorrect' ? 'border-[#C43D32] bg-[#2a1a17]' : 'border-[#51463A] bg-[#171511]',
+        'rounded border p-3',
+        answer?.verdict === 'correct' ? 'border-[#43866a] bg-[#1d2a1c]' : answer?.verdict === 'incorrect' ? 'border-[#C43D32] bg-[#2a1a17]' : 'border-[#51463A] bg-[#171511]',
         locked && 'opacity-50',
       )}
     >
@@ -143,7 +143,7 @@ function AnswerTile({
       {answer ? (
         <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start">
           <div className="min-w-0">
-            <p className="whitespace-pre-wrap break-words border border-[#51463A] bg-[#0f0e0b] p-2 font-mono text-sm text-[#EBD3AF]">
+            <p className="rounded whitespace-pre-wrap break-words border border-[#51463A] bg-[#0f0e0b] p-2 font-mono text-sm text-[#EBD3AF]">
               {answer.answer}
             </p>
             <p className="mt-1 text-[11px] text-[#9C8F7D]">
@@ -171,7 +171,7 @@ function AnswerTile({
               ✗
             </Button>
             {marked ? (
-              <Button variant="ghost" size="lg" onClick={() => void judge(null)} title="Clear verdict">
+              <Button size="lg" onClick={() => void judge(null)} title="Clear verdict">
                 Clear
               </Button>
             ) : null}
@@ -200,7 +200,7 @@ function AnswerTile({
                 void submit();
               }
             }}
-            className="min-h-10 border border-[#51463A] bg-[#0f0e0b] px-2 py-1.5 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
+            className="rounded min-h-10 border border-[#51463A] bg-[#0f0e0b] px-2 py-1.5 font-mono text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none"
           />
           <input
             type="time"
@@ -210,7 +210,7 @@ function AnswerTile({
             value={at}
             disabled={locked}
             onChange={(e) => setAt(e.target.value)}
-            className="h-10 border border-[#51463A] bg-[#0f0e0b] px-2 font-mono text-sm text-[#EBD3AF] [color-scheme:dark] focus:border-[#C6A269] focus:outline-none"
+            className="rounded h-10 border border-[#51463A] bg-[#0f0e0b] px-2 font-mono text-sm text-[#EBD3AF] [color-scheme:dark] focus:border-[#C6A269] focus:outline-none"
           />
           <Button type="submit" variant="primary" disabled={locked || !text.trim()} busy={busy === k('answer')}>
             Save
@@ -220,7 +220,7 @@ function AnswerTile({
 
       {settings.lifelines_on && lot.status === 'solving' && !marked && !locked && !solveOver ? (
         <div className="mt-2 flex flex-wrap gap-2 border-t border-[#51463A] pt-2">
-          <span className="self-center text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">
+          <span className="self-center text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
             Lifeline (slip team)
           </span>
           <Button

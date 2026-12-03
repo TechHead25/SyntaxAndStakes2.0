@@ -34,19 +34,19 @@ export function TeamRound3Home({ fallback, mockTeamId }: { fallback: ReactNode; 
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9C8F7D]">Round 3 · Ultimate Code Auction</p>
-          <h1 className="text-2xl font-black text-[#EBD3AF]">
-            {data.team.code} · {data.team.name}
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#9C8F7D]">Round 3 · Ultimate Code Auction</p>
+          <h1 className="mt-1 text-3xl font-bold text-[#EBD3AF]">
+            {data.team.code} — {data.team.name}
           </h1>
         </div>
         <div className="flex items-center gap-2">
           {api.mode === 'mock' ? <MockTeamPicker current={mockTeamId} /> : null}
           {stale || live.error ? <Badge tone="red">Reconnecting…</Badge> : <Badge tone="green">Live</Badge>}
         </div>
-      </div>
+      </header>
       <TeamR3Panel api={api} state={data} now={now} offset={offset} refresh={live.refresh} />
     </main>
   );
@@ -55,13 +55,13 @@ export function TeamRound3Home({ fallback, mockTeamId }: { fallback: ReactNode; 
 function MockTeamPicker({ current }: { current: number }) {
   const router = useRouter();
   return (
-    <label className="flex items-center gap-2 text-xs text-[#9C8F7D]">
-      <Badge tone="red">Mock</Badge>
+    <label className="flex items-center gap-2 whitespace-nowrap text-xs text-[#9C8F7D]">
+      <Badge tone="gold">Dev mock</Badge>
       Play as
       <select
         value={current}
         onChange={(e) => router.replace(`/team?team=${e.target.value}`)}
-        className="h-8 border border-[#51463A] bg-[#171511] px-2 text-[#EBD3AF]"
+        className="h-8 rounded border border-[#51463A] bg-[#171511] px-2 text-sm text-[#EBD3AF] [color-scheme:dark] focus:border-[#C6A269] focus:outline-none"
       >
         {getMockR3Teams().map((t) => (
           <option key={t.id} value={t.id}>

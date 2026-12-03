@@ -80,7 +80,7 @@ export function BidGrid({
           <div
             key={team.team_id}
             className={cx(
-              'border p-2',
+              'rounded border p-2',
               !eligible(team.team_id) && 'opacity-35',
               err ? 'border-[#C43D32]' : leading ? 'border-[#C6A269]' : 'border-[#51463A]',
               bid ? 'bg-[#2b271f]' : 'bg-[#171511]',
@@ -113,20 +113,20 @@ export function BidGrid({
                   void submit(team);
                 }
               }}
-              className="mt-1 h-9 w-full border border-[#51463A] bg-[#0f0e0b] px-2 font-mono text-base text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
+              className="rounded mt-1 h-9 w-full border border-[#51463A] bg-[#0f0e0b] px-2 font-mono text-base text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none disabled:opacity-60"
             />
             <div className="mt-1 min-h-4 text-[11px] leading-tight">
               {saving[team.team_id] ? (
                 <span className="text-[#9C8F7D]">Saving…</span>
               ) : err ? (
-                <span className="text-[#e0786e]">{err}</span>
+                <span className="text-[#f08072]">{err}</span>
               ) : bid ? (
-                <span className={leading ? 'font-bold text-[#C6A269]' : 'text-[#8fc48a]'}>
+                <span className={leading ? 'font-bold text-[#C6A269]' : 'text-[#70b895]'}>
                   Bid {credits(bid.amount)}
                   {leading ? ' · top' : ''}
                 </span>
               ) : can ? (
-                <span className="text-[#6f6557]">Enter ↵</span>
+                <span className="text-[#9C8F7D]">Enter ↵</span>
               ) : null}
             </div>
           </div>

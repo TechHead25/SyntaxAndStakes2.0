@@ -58,7 +58,7 @@ export function SettingsPanel({ api, state, refresh }: { api: R3Api; state: R3Co
     <div className="grid gap-4 lg:grid-cols-2">
       <Panel title="Auction rules">
         <div className="grid gap-3 sm:grid-cols-2">{NUMBER_FIELDS.map(numberInput)}</div>
-        {invalid ? <p className="mt-2 text-xs text-[#e0786e]">Starting credits should be a multiple of the increment.</p> : null}
+        {invalid ? <p className="mt-2 text-xs text-[#f08072]">Starting credits should be a multiple of the increment.</p> : null}
         {started && form.r3_credits !== saved.r3_credits ? (
           <p className="mt-2 text-xs text-[#C6A269]">Lots have already run: changing starting credits changes every wallet right away.</p>
         ) : null}
@@ -88,9 +88,9 @@ export function SettingsPanel({ api, state, refresh }: { api: R3Api; state: R3Co
                   key={v}
                   type="button"
                   onClick={() => set('r3_answer_mode', v)}
-                  className={`border p-2 text-left text-xs ${form.r3_answer_mode === v ? 'border-[#C6A269] bg-[#2b2418] text-[#EBD3AF]' : 'border-[#51463A] text-[#9C8F7D]'}`}
+                  className={`rounded border p-2 text-left text-xs ${form.r3_answer_mode === v ? 'border-[#C6A269] bg-[#2b2418] text-[#EBD3AF]' : 'border-[#51463A] text-[#9C8F7D]'}`}
                 >
-                  <b className="block uppercase tracking-wider">{label}</b>
+                  <b className="block font-semibold text-[#EBD3AF]">{label}</b>
                   {desc}
                 </button>
               ))}
@@ -111,14 +111,14 @@ export function SettingsPanel({ api, state, refresh }: { api: R3Api; state: R3Co
           <Button variant="primary" size="lg" disabled={!dirty || invalid} busy={busy === 'save'} onClick={() => void run('save', () => api.saveSettings(form), 'Round 3 settings saved')}>
             Save settings
           </Button>
-          <Button variant="ghost" disabled={!dirty} onClick={() => setForm(saved)}>
+          <Button disabled={!dirty} onClick={() => setForm(saved)}>
             Discard changes
           </Button>
         </div>
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#51463A] pt-4">
           <p className="text-xs text-[#9C8F7D]">
             {state.event.frozen ? (
-              <b className="text-[#e0786e]">Round 3 is frozen: bids, answers and verdicts are locked.</b>
+              <b className="text-[#f08072]">Round 3 is frozen: bids, answers and verdicts are locked.</b>
             ) : (
               'Freeze Round 3 once the appeal window closes. Nobody can change scores while frozen.'
             )}

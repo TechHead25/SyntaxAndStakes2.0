@@ -61,7 +61,7 @@ export function ActivityLog({ api, state }: { api: R3Api; state: R3ConsoleState 
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full min-w-[36rem] text-sm">
             <thead className="sticky top-0 bg-[#24211C]">
-              <tr className="border-b border-[#51463A] text-left text-[10px] uppercase tracking-wider text-[#9C8F7D]">
+              <tr className="border-b border-[#51463A] bg-[#302B24] text-left text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
                 <th className="py-2 pr-3">Time</th>
                 <th className="py-2 pr-3">Who</th>
                 <th className="py-2">What</th>

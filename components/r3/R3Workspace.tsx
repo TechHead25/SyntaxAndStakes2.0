@@ -12,7 +12,7 @@ import { LotsEditor } from './admin/LotsEditor';
 import { SettingsPanel } from './admin/SettingsPanel';
 import { Console } from './console/Console';
 import { Leaderboard } from './Leaderboard';
-import { Badge, ConfirmButton, credits, cx, ErrorBanner, StatusChip } from './ui';
+import { Badge, Button, ConfirmButton, credits, cx, ErrorBanner, LABEL, StatusChip } from './ui';
 
 type Tab = 'live' | 'board' | 'lots' | 'settings' | 'log';
 
@@ -43,46 +43,49 @@ export function R3Workspace({ role }: { role: 'admin' | 'auctioneer' }) {
   const tabs = TABS.filter((t) => isAdmin || !t.admin);
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9C8F7D]">
-            {isAdmin ? (
-              <>
-                <Link href="/admin" className="hover:text-[#EBD3AF]">Control Centre</Link> / 03 / Auction
-              </>
-            ) : (
-              'Score desk'
-            )}
-          </p>
-          <h1 className="text-2xl font-black tracking-tight text-[#EBD3AF]">Round 3 · Ultimate Code Auction</h1>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#9C8F7D]">M5 — Round 3 Ultimate Code Auction</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#EBD3AF]">
+            {isAdmin ? 'Round 3 Administration' : 'Score Desk'}
+          </h1>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           {api.mode === 'mock' ? (
-            <>
-              <Badge tone="red">Mock data</Badge>
-              {isAdmin ? (
-                <ConfirmButton size="sm" variant="ghost" confirmLabel="Reset mock?" onConfirm={() => { resetR3Mock(); void refresh(); }}>
-                  Reset mock
-                </ConfirmButton>
-              ) : null}
-            </>
+            <span className="rounded border border-[#C6A269] bg-[#C6A269]/15 px-2.5 py-1 text-xs font-semibold text-[#e0b96f]">
+              Dev Mock Mode (NEXT_PUBLIC_USE_MOCKS=true)
+            </span>
           ) : null}
-          {stale || (error && data) ? <Badge tone="red">Reconnecting…</Badge> : data ? <Badge tone="green">Live</Badge> : null}
+          {stale || (error && data) ? (
+            <span className="rounded border border-[#C43D32] bg-[#C43D32]/15 px-2.5 py-1 text-xs font-semibold text-[#f08072]">Reconnecting…</span>
+          ) : data ? (
+            <span className="rounded border border-[#43866a] bg-[#43866a]/20 px-2.5 py-1 text-xs font-semibold text-[#70b895]">Live · 2s</span>
+          ) : null}
+          {api.mode === 'mock' && isAdmin ? (
+            <ConfirmButton size="sm" variant="secondary" confirmLabel="Reset mock?" onConfirm={() => { resetR3Mock(); void refresh(); }}>
+              Reset mock
+            </ConfirmButton>
+          ) : null}
+          <Button size="sm" onClick={() => void refresh()}>Refresh</Button>
         </div>
       </div>
 
       {data ? <MonitorStrip state={data} now={now} offset={offset} /> : null}
 
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-[#51463A]" aria-label="Round 3 sections">
+      <nav role="tablist" className="flex flex-wrap items-center gap-2 border-b border-[#51463A] pb-3" aria-label="Round 3 sections">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
+            role="tab"
+            aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cx(
-              '-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider',
-              tab === t.id ? 'border-[#C6A269] text-[#EBD3AF]' : 'border-transparent text-[#9C8F7D] hover:text-[#EBD3AF]',
+              'whitespace-nowrap rounded px-3.5 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A269]',
+              tab === t.id
+                ? 'bg-[#C6A269] text-[#171511]'
+                : 'rounded border border-[#51463A] bg-[#24211C] text-[#EBD3AF] hover:bg-[#302B24]',
             )}
           >
             {t.label}
@@ -113,7 +116,7 @@ export function R3Workspace({ role }: { role: 'admin' | 'auctioneer' }) {
       ) : null}
 
       {isDevMockEnabled() ? (
-        <p className="mt-6 text-[11px] text-[#6f6557]">
+        <p className="text-xs text-[#9C8F7D]">
           Mock mode: open <Link className="underline" href="/team" target="_blank">/team</Link> in other tabs to play as teams. Every tab stays in sync.
         </p>
       ) : null}
@@ -132,24 +135,24 @@ function MonitorStrip({ state, now, offset }: { state: R3ConsoleState; now: numb
   const spent = state.teams.reduce((s, t) => s + (state.settings.credits - t.wallet), 0);
   const leader = [...state.teams].sort((a, b) => a.rank - b.rank)[0];
 
-  const cell = 'border-r border-[#51463A] px-4 py-2 last:border-r-0';
-  const k = 'block text-[10px] font-bold uppercase tracking-wider text-[#9C8F7D]';
-  const v = 'block font-mono text-lg font-bold text-[#EBD3AF]';
+  const cell = 'min-w-0 rounded border border-[#51463A] bg-[#24211C] p-4';
+  const k = cx('block', LABEL);
+  const v = 'mt-1 block text-2xl font-bold tabular-nums text-[#EBD3AF]';
 
   return (
-    <div className="mb-4 grid grid-cols-2 border border-[#51463A] bg-[#24211C] sm:grid-cols-3 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
       <div className={cell}>
         <span className={k}>Live lot</span>
         <span className="flex items-center gap-2">
-          <span className={v}>{live ? `#${live.seq}` : '—'}</span>
+          <span className={cx(v, 'inline-block')}>{live ? `#${live.seq}` : '—'}</span>
           {live ? <StatusChip status={live.status} /> : null}
         </span>
       </div>
       <div className={cell}>
         <span className={k}>{timer ? `${timer.label} timer` : 'Timer'}</span>
-        <span className={cx(v, timer?.left !== null && timer?.left !== undefined && timer.left <= 10 && 'text-[#e0786e]')}>
+        <span className={cx(v, 'font-mono', timer?.left !== null && timer?.left !== undefined && timer.left <= 10 && 'text-[#f08072]')}>
           {timer && timer.left !== null ? `${String(Math.floor(timer.left / 60)).padStart(2, '0')}:${String(timer.left % 60).padStart(2, '0')}` : '—'}
-          {paused ? <span className="ml-2 text-xs text-[#e0786e]">PAUSED</span> : null}
+          {paused ? <span className="ml-2 text-xs font-semibold text-[#f08072]">Paused</span> : null}
         </span>
       </div>
       <div className={cell}>
@@ -168,7 +171,7 @@ function MonitorStrip({ state, now, offset }: { state: R3ConsoleState; now: numb
       </div>
       <div className={cell}>
         <span className={k}>Projector / state</span>
-        <span className="mt-1 flex flex-wrap gap-1">
+        <span className="mt-2 flex flex-wrap gap-1">
           <Badge tone={state.event.board === 'r3' ? 'green' : 'muted'}>{state.event.board ? `Board ${state.event.board.toUpperCase()}` : 'No board'}</Badge>
           {state.event.frozen ? <Badge tone="red">Frozen</Badge> : null}
           {state.settings.riddle_mode ? <Badge tone="gold">Riddles</Badge> : null}

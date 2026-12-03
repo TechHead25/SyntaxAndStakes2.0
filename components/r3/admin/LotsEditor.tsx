@@ -17,7 +17,7 @@ function toDraft(l: R3Lot): R3LotDraft {
   };
 }
 
-const area = 'w-full border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none';
+const area = 'rounded w-full border border-[#51463A] bg-[#171511] px-3 py-2 text-sm text-[#EBD3AF] focus:border-[#C6A269] focus:outline-none';
 
 /** Admin challenge editor: lots in order, content columns only (M1 contract). */
 export function LotsEditor({ api, state, refresh }: { api: R3Api; state: R3ConsoleState; refresh: () => Promise<void> }) {
@@ -85,7 +85,7 @@ export function LotsEditor({ api, state, refresh }: { api: R3Api; state: R3Conso
                 <div className="flex shrink-0 gap-1">
                   <Button size="sm" onClick={() => startEdit(l)}>Edit</Button>
                   {l.status === 'draft' ? (
-                    <ConfirmButton size="sm" variant="ghost" confirmLabel="Delete?" busy={busy === `del:${l.id}`}
+                    <ConfirmButton size="sm" variant="danger" confirmLabel="Delete?" busy={busy === `del:${l.id}`}
                       onConfirm={() => void run(`del:${l.id}`, () => api.deleteLot(l.id), `Lot ${l.seq} deleted`)}>
                       Delete
                     </ConfirmButton>
@@ -109,7 +109,7 @@ export function LotsEditor({ api, state, refresh }: { api: R3Api; state: R3Conso
             }}
           >
             {editingLot && editingLot.status !== 'draft' ? (
-              <p className="border border-[#C6A269] p-2 text-xs text-[#C6A269]">
+              <p className="rounded border border-[#C6A269] p-2 text-xs text-[#C6A269]">
                 This lot is {editingLot.status}. Edits show on screens immediately.
               </p>
             ) : null}
@@ -131,9 +131,9 @@ export function LotsEditor({ api, state, refresh }: { api: R3Api; state: R3Conso
                     key={t}
                     type="button"
                     onClick={() => set('lot_type', t)}
-                    className={`border p-2 text-left text-xs ${draft.lot_type === t ? 'border-[#C6A269] bg-[#2b2418] text-[#EBD3AF]' : 'border-[#51463A] text-[#9C8F7D]'}`}
+                    className={`rounded border p-2 text-left text-xs ${draft.lot_type === t ? 'border-[#C6A269] bg-[#2b2418] text-[#EBD3AF]' : 'border-[#51463A] text-[#9C8F7D]'}`}
                   >
-                    <b className="block uppercase tracking-wider">{t}</b>
+                    <b className="block font-semibold text-[#EBD3AF]">{t}</b>
                     {t === 'priority' ? 'Winner gets an exclusive answering window.' : 'Winner receives the hint for free.'}
                   </button>
                 ))}
@@ -154,7 +154,7 @@ export function LotsEditor({ api, state, refresh }: { api: R3Api; state: R3Conso
               </Field>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={cancel}>Cancel</Button>
+              <Button onClick={cancel}>Cancel</Button>
               <Button type="submit" variant="primary" busy={busy === 'save'} disabled={!draft.title.trim()}>
                 {editing === 'new' ? 'Add lot' : 'Save lot'}
               </Button>

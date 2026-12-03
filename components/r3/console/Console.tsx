@@ -81,7 +81,7 @@ export function Console({
           title={shown ? (shown.id === state.live_id ? 'Live lot' : `Lot ${shown.seq}`) : 'Console'}
           actions={
             selectedId !== null && live && selectedId !== live.id ? (
-              <button type="button" className="text-xs font-bold uppercase tracking-wider text-[#C6A269] hover:underline" onClick={() => onSelect(null)}>
+              <button type="button" className="text-sm font-semibold text-[#C6A269] hover:underline" onClick={() => onSelect(null)}>
                 Back to live lot {live.seq} →
               </button>
             ) : null
@@ -117,7 +117,7 @@ export function Console({
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[#51463A] text-left text-[10px] uppercase tracking-wider text-[#9C8F7D]">
+              <tr className="border-b border-[#51463A] bg-[#302B24] text-left text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
                 <th className="px-3 py-2">Team</th>
                 <th className="px-2 py-2 text-right">Wallet</th>
                 <th className="px-3 py-2 text-right">Pts</th>
@@ -133,7 +133,7 @@ export function Console({
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono font-bold text-[#EBD3AF]">{t.code}</span>
                         {isWinner ? <span className="text-[10px] font-bold text-[#C6A269]">WON</span> : null}
-                        {bid ? <span className="h-1.5 w-1.5 rounded-full bg-[#8fc48a]" title={`Bid ${bid.amount}`} /> : null}
+                        {bid ? <span className="h-1.5 w-1.5 rounded-full bg-[#70b895]" title={`Bid ${bid.amount}`} /> : null}
                       </div>
                       <div className="max-w-[9rem] truncate text-[11px] text-[#9C8F7D]">{t.name}</div>
                     </td>
@@ -159,8 +159,8 @@ export function Console({
 function BidLog({ state }: { state: R3ConsoleState }) {
   const code = (id: number) => state.teams.find((t) => t.team_id === id)?.code ?? `#${id}`;
   return (
-    <details className="border border-[#51463A] bg-[#24211C]">
-      <summary className="cursor-pointer px-4 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#C6A269]">
+    <details className="rounded border border-[#51463A] bg-[#24211C]">
+      <summary className="cursor-pointer px-4 py-2.5 text-base font-semibold text-[#EBD3AF]">
         Bid log · {state.bids.length} bid{state.bids.length === 1 ? '' : 's'}
         {state.lifelines.length ? ` · ${state.lifelines.length} lifeline${state.lifelines.length === 1 ? '' : 's'}` : ''}
       </summary>
@@ -170,7 +170,7 @@ function BidLog({ state }: { state: R3ConsoleState }) {
         ) : (
           <table className="w-full min-w-[28rem] text-sm">
             <thead>
-              <tr className="border-b border-[#51463A] text-left text-[10px] uppercase tracking-wider text-[#9C8F7D]">
+              <tr className="border-b border-[#51463A] bg-[#302B24] text-left text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
                 <th className="py-1.5 pr-3">Team</th>
                 <th className="py-1.5 pr-3 text-right">Amount</th>
                 <th className="py-1.5 pr-3">Round</th>
@@ -194,7 +194,7 @@ function BidLog({ state }: { state: R3ConsoleState }) {
         {state.lifelines.length ? (
           <table className="mt-3 w-full min-w-[28rem] text-sm">
             <thead>
-              <tr className="border-b border-[#51463A] text-left text-[10px] uppercase tracking-wider text-[#9C8F7D]">
+              <tr className="border-b border-[#51463A] bg-[#302B24] text-left text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
                 <th className="py-1.5 pr-3">Team</th>
                 <th className="py-1.5 pr-3">Lifeline</th>
                 <th className="py-1.5 pr-3 text-right">Cost</th>

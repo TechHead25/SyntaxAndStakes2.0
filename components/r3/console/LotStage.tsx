@@ -61,7 +61,7 @@ export function LotStage({
   return (
     <div className="space-y-4">
       {/* Lot header */}
-      <div className="border border-[#51463A] bg-[#171511] p-4">
+      <div className="rounded border border-[#51463A] bg-[#171511] p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-bold text-[#C6A269]">LOT {lot.seq}</span>
           <StatusChip status={lot.status} />
@@ -76,25 +76,25 @@ export function LotStage({
           </p>
         ) : null}
         <details className="mt-3 text-sm" open={lot.status === 'solving'}>
-          <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-[#9C8F7D]">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">
             Question {lot.status === 'solving' || lot.status === 'closed' ? '(revealed to teams)' : '(hidden from teams until solving)'}
           </summary>
           <p className="mt-2 whitespace-pre-wrap text-[#EBD3AF]">{lot.prompt || '—'}</p>
           {lot.hint ? (
-            <p className="mt-2 whitespace-pre-wrap border border-dashed border-[#C6A269] p-2 text-[#C6A269]">Hint: {lot.hint}</p>
+            <p className="rounded mt-2 whitespace-pre-wrap border border-dashed border-[#C6A269] p-2 text-[#C6A269]">Hint: {lot.hint}</p>
           ) : null}
         </details>
       </div>
 
       {frozen ? (
-        <p className="border border-[#C43D32] p-3 text-sm text-[#e0786e]">Round 3 is frozen. Nothing can change until an admin unfreezes it.</p>
+        <p className="rounded border border-[#C43D32] p-3 text-sm text-[#f08072]">Round 3 is frozen. Nothing can change until an admin unfreezes it.</p>
       ) : null}
 
       {/* DRAFT → open bidding */}
       {lot.status === 'draft' ? (
         <div className="space-y-3">
           {liveElsewhere ? (
-            <p className="border border-[#C6A269] p-3 text-sm text-[#C6A269]">
+            <p className="rounded border border-[#C6A269] p-3 text-sm text-[#C6A269]">
               Lot {liveSeq} is still in progress. Close it before opening this one.
             </p>
           ) : null}
@@ -138,7 +138,7 @@ export function LotStage({
             </span>
             <span>
               Highest: <b className="text-[#C6A269]">{top === null ? '—' : credits(top)}</b>
-              {topTeams.length > 1 ? <span className="ml-1 text-[#e0786e]">(tie × {topTeams.length})</span> : null}
+              {topTeams.length > 1 ? <span className="ml-1 text-[#f08072]">(tie × {topTeams.length})</span> : null}
             </span>
             <span>Increment: {s.increment}</span>
           </div>
@@ -180,11 +180,11 @@ export function LotStage({
 
       {/* AWARDED / SOLVING / CLOSED: winner banner */}
       {lot.status === 'awarded' || lot.status === 'solving' || lot.status === 'closed' ? (
-        <div className={winner ? 'border-2 border-[#C6A269] bg-[#2b2418] p-4 text-center' : 'border border-[#51463A] p-4 text-center'}>
+        <div className={winner ? 'rounded border-2 border-[#C6A269] bg-[#2b2418] p-4 text-center' : 'rounded border border-[#51463A] p-4 text-center'}>
           {winner ? (
             <>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9C8F7D]">Sold to</p>
-              <p className="mt-1 text-4xl font-black text-[#C6A269]">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#9C8F7D]">Sold to</p>
+              <p className="mt-1 text-4xl font-bold text-[#C6A269]">
                 {winner.code} · {winner.name}
               </p>
               <p className="mt-1 font-mono text-2xl font-bold text-[#EBD3AF]">{credits(lot.winning_bid)} credits</p>
@@ -198,7 +198,7 @@ export function LotStage({
       {lot.status === 'awarded' ? (
         <div className="space-y-3">
           {lot.lot_type === 'hint' && winner && lot.hint ? (
-            <p className="border border-dashed border-[#C6A269] p-3 text-sm text-[#C6A269]">
+            <p className="rounded border border-dashed border-[#C6A269] p-3 text-sm text-[#C6A269]">
               Hint lot — hand this hint to {winner.code} on paper (it also appears on their team screen when solving starts): <b>{lot.hint}</b>
             </p>
           ) : null}
@@ -257,7 +257,7 @@ export function LotStage({
               {lot.priority_ends_at ? <Countdown label="Priority window" seconds={prioLeft} paused={!!paused} size="lg" /> : null}
             </div>
           ) : null}
-          <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#C6A269]">
+          <h4 className="text-base font-semibold text-[#EBD3AF]">
             Answers &amp; marking <span className="font-normal normal-case tracking-normal text-[#9C8F7D]">· +100 correct, +20 fastest correct</span>
           </h4>
           <AnswerPanel
@@ -281,9 +281,9 @@ export function LotStage({
       ) : null}
 
       {isAdmin && lot.status !== 'draft' ? (
-        <div className="flex items-center justify-between gap-3 border border-[#C43D32]/50 p-3">
+        <div className="rounded flex items-center justify-between gap-3 border border-[#C43D32]/50 p-3">
           <p className="text-xs text-[#9C8F7D]">
-            <b className="text-[#e0786e]">Admin undo:</b> deletes this lot&apos;s bids, answers and lifelines and returns it to draft. Wallets refund automatically.
+            <b className="text-[#f08072]">Admin undo:</b> deletes this lot&apos;s bids, answers and lifelines and returns it to draft. Wallets refund automatically.
           </p>
           <ConfirmButton size="sm" disabled={frozen} busy={busy === 'reset'} onConfirm={() => void run('reset', () => api.resetLot(lot.id), `Lot ${lot.seq} reset to draft`)}>
             Reset lot
